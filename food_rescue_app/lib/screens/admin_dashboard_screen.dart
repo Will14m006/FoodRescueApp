@@ -8,6 +8,7 @@ import '../core/utils/formatters.dart';
 import '../providers/admin_provider.dart';
 import '../repositories/admin_repository.dart';
 import '../routes/app_routes.dart';
+import '../widgets/app_dock.dart';
 import '../widgets/circle_icon_button.dart';
 import '../widgets/responsive_body.dart';
 import 'admin/admin_foods_tab.dart';
@@ -28,10 +29,12 @@ class AdminDashboardScreen extends ConsumerWidget {
       length: 3,
       child: Scaffold(
         backgroundColor: AppColors.background,
+        bottomNavigationBar: const RoleDock(active: DockTab.home),
         body: SafeArea(
           child: Column(
             children: [
               _Header(),
+              const ResponsiveBody(maxWidth: 900, child: _ScopeBar()),
               const ResponsiveBody(maxWidth: 900, child: _StatsStrip()),
               const TabBar(
                 tabs: [
@@ -81,8 +84,11 @@ class _Header extends ConsumerWidget {
       ),
       child: Row(
         children: [
-          const Icon(Icons.shield_rounded,
-              color: AppColors.textOnPrimary, size: 22),
+          const Icon(
+            Icons.shield_rounded,
+            color: AppColors.textOnPrimary,
+            size: 22,
+          ),
           const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Text(
@@ -101,8 +107,11 @@ class _Header extends ConsumerWidget {
               ref.invalidate(adminFoodsProvider);
               ref.invalidate(adminOrdersProvider);
             },
-            icon: const Icon(Icons.refresh_rounded,
-                color: AppColors.textOnPrimary, size: 22),
+            icon: const Icon(
+              Icons.refresh_rounded,
+              color: AppColors.textOnPrimary,
+              size: 22,
+            ),
           ),
           const SizedBox(width: AppSpacing.xs),
           CircleIconButton(
@@ -111,6 +120,93 @@ class _Header extends ConsumerWidget {
             onPressed: () => Navigator.pushNamed(context, AppRoutes.profile),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Pemilih cakupan dashboard: seluruh platform atau satu toko.
+///
+/// Memilih toko hanya mengubah angka di [_StatsStrip]; daftar akun tetap
+/// global karena akun tidak dimiliki toko. Ganti pilihan = satu request baru.
+class _ScopeBar extends ConsumerWidget {
+  const _ScopeBar();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final storesAsync = ref.watch(adminStoresProvider);
+    final scope = ref.watch(adminScopeProvider);
+    final stores = storesAsync.valueOrNull ?? const <AdminStoreSummary>[];
+
+    // Toko yang dipilih bisa hilang setelah penyegaran (dihapus admin lain).
+    // Kembalikan ke "semua" supaya dashboard tidak menampilkan angka kosong
+    // tanpa penjelasan.
+    if (scope != null &&
+        stores.isNotEmpty &&
+        !stores.any((s) => s.merchantId == scope)) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => ref.read(adminScopeProvider.notifier).state = null,
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.md,
+        AppSpacing.md,
+        0,
+      ),
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.xs,
+        ),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          border: Border.all(color: AppColors.outline),
+        ),
+        child: Row(
+          children: [
+            const Icon(
+              Icons.storefront_rounded,
+              size: 18,
+              color: AppColors.primaryDark,
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Text('Tampilkan', style: AppTextStyles.caption),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<int?>(
+                  isExpanded: true,
+                  isDense: true,
+                  value: scope,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  hint: const Text('Semua toko'),
+                  items: [
+                    const DropdownMenuItem<int?>(
+                      value: null,
+                      child: Text('Semua toko'),
+                    ),
+                    for (final store in stores)
+                      DropdownMenuItem<int?>(
+                        value: store.merchantId,
+                        child: Text(
+                          store.storeName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  onChanged: (value) {
+                    ref.read(adminScopeProvider.notifier).state = value;
+                  },
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -150,16 +246,32 @@ class _StatsGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cards = [
-      (label: 'Pengguna', value: '${stats.totalUsers}', icon: Icons.people_alt_rounded),
+      (
+        label: 'Pengguna',
+        value: '${stats.totalUsers}',
+        icon: Icons.people_alt_rounded,
+      ),
       (label: 'Toko', value: '${stats.stores}', icon: Icons.storefront_rounded),
-      (label: 'Makanan', value: '${stats.activeFoods}', icon: Icons.restaurant_rounded),
-      (label: 'Pesanan', value: '${stats.totalOrders}', icon: Icons.receipt_long_rounded),
+      (
+        label: 'Makanan',
+        value: '${stats.activeFoods}',
+        icon: Icons.restaurant_rounded,
+      ),
+      (
+        label: 'Pesanan',
+        value: '${stats.totalOrders}',
+        icon: Icons.receipt_long_rounded,
+      ),
       (
         label: 'Porsi terselamatkan',
         value: '${stats.portionsSaved}',
-        icon: Icons.eco_rounded
+        icon: Icons.eco_rounded,
       ),
-      (label: 'Pendapatan', value: Formatters.rupiah(stats.revenue), icon: Icons.payments_rounded),
+      (
+        label: 'Pendapatan',
+        value: Formatters.rupiah(stats.revenue),
+        icon: Icons.payments_rounded,
+      ),
     ];
 
     return Padding(
@@ -172,8 +284,8 @@ class _StatsGrid extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final columns = constraints.maxWidth >= 640 ? 3 : 2;
-          final width = (constraints.maxWidth - (columns - 1) * AppSpacing.sm) /
-              columns;
+          final width =
+              (constraints.maxWidth - (columns - 1) * AppSpacing.sm) / columns;
 
           return Wrap(
             spacing: AppSpacing.sm,
@@ -213,7 +325,9 @@ class _StatsGrid extends StatelessWidget {
                         const SizedBox(height: 2),
                         Text(
                           card.value,
-                          style: AppTextStyles.bodyStrong.copyWith(fontSize: 16),
+                          style: AppTextStyles.bodyStrong.copyWith(
+                            fontSize: 16,
+                          ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),

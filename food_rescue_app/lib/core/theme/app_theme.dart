@@ -11,27 +11,28 @@ abstract class AppTheme {
     final base = ThemeData.light(useMaterial3: true);
 
     return base.copyWith(
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: AppColors.primary,
-        brightness: Brightness.light,
-      ).copyWith(
-        primary: AppColors.primary,
-        onPrimary: AppColors.textOnPrimary,
-        primaryContainer: AppColors.primaryLight,
-        onPrimaryContainer: AppColors.primaryDark,
-        secondary: AppColors.accent,
-        onSecondary: AppColors.textOnPrimary,
-        secondaryContainer: AppColors.accentLight,
-        onSecondaryContainer: AppColors.accentDark,
-        surface: AppColors.surface,
-        onSurface: AppColors.textPrimary,
-        error: AppColors.error,
-        onError: AppColors.textOnPrimary,
-        errorContainer: AppColors.errorLight,
-        onErrorContainer: AppColors.error,
-        outline: AppColors.outline,
-        outlineVariant: AppColors.outline,
-      ),
+      colorScheme:
+          ColorScheme.fromSeed(
+            seedColor: AppColors.primary,
+            brightness: Brightness.light,
+          ).copyWith(
+            primary: AppColors.primary,
+            onPrimary: AppColors.textOnPrimary,
+            primaryContainer: AppColors.primaryLight,
+            onPrimaryContainer: AppColors.primaryDark,
+            secondary: AppColors.accent,
+            onSecondary: AppColors.textOnPrimary,
+            secondaryContainer: AppColors.accentLight,
+            onSecondaryContainer: AppColors.accentDark,
+            surface: AppColors.surface,
+            onSurface: AppColors.textPrimary,
+            error: AppColors.error,
+            onError: AppColors.textOnPrimary,
+            errorContainer: AppColors.errorLight,
+            onErrorContainer: AppColors.error,
+            outline: AppColors.outline,
+            outlineVariant: AppColors.outline,
+          ),
       scaffoldBackgroundColor: AppColors.background,
       textTheme: _buildTextTheme(base.textTheme),
       appBarTheme: const AppBarTheme(
@@ -44,9 +45,7 @@ abstract class AppTheme {
       cardTheme: CardThemeData(
         color: AppColors.surface,
         elevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         margin: EdgeInsets.zero,
       ),
       inputDecorationTheme: _buildInputDecorationTheme(),
@@ -70,9 +69,7 @@ abstract class AppTheme {
           color: AppColors.textSecondary,
         ),
         side: const BorderSide(color: AppColors.outline),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(999),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       ),
       dividerTheme: const DividerThemeData(
@@ -86,9 +83,7 @@ abstract class AppTheme {
           color: AppColors.textOnPrimary,
           fontSize: 13,
         ),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         behavior: SnackBarBehavior.floating,
       ),
       bottomSheetTheme: const BottomSheetThemeData(
@@ -98,26 +93,25 @@ abstract class AppTheme {
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
       ),
-      navigationBarTheme: NavigationBarThemeData(
+      // Rincian kecil yang membedakan aplikasi jadi dari prototipe:
+      // dialog & progress ikut warna tema, bukan bawaan Material.
+      dialogTheme: DialogThemeData(
         backgroundColor: AppColors.surface,
         elevation: 0,
-        height: 68,
-        indicatorColor: AppColors.primaryLight,
-        labelTextStyle: WidgetStateProperty.resolveWith((states) {
-          final selected = states.contains(WidgetState.selected);
-          return AppTextStyles.base.copyWith(
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-            color: selected ? AppColors.primary : AppColors.textHint,
-          );
-        }),
-        iconTheme: WidgetStateProperty.resolveWith((states) {
-          final selected = states.contains(WidgetState.selected);
-          return IconThemeData(
-            color: selected ? AppColors.primary : AppColors.textHint,
-            size: 24,
-          );
-        }),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      ),
+      progressIndicatorTheme: const ProgressIndicatorThemeData(
+        color: AppColors.primary,
+        linearMinHeight: 3,
+      ),
+      tooltipTheme: TooltipThemeData(
+        decoration: BoxDecoration(
+          color: AppColors.primaryDarker,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        textStyle: AppTextStyles.caption.copyWith(
+          color: AppColors.textOnPrimary,
+        ),
       ),
     );
   }
@@ -184,9 +178,7 @@ abstract class AppTheme {
         foregroundColor: AppColors.textOnPrimary,
         elevation: 0,
         padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 20),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         textStyle: AppTextStyles.button,
       ),
     );
@@ -198,9 +190,7 @@ abstract class AppTheme {
         foregroundColor: AppColors.primary,
         side: const BorderSide(color: AppColors.outline),
         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 18),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         textStyle: AppTextStyles.base.copyWith(
           fontSize: 14,
           fontWeight: FontWeight.w600,

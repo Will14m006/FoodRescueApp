@@ -68,6 +68,7 @@ class AuthNotifier extends AsyncNotifier<AuthUser?> {
     required String email,
     required String password,
     required UserRole role,
+    String? phone,
   }) async {
     state = const AsyncLoading();
     state = await AsyncValue.guard(() async {
@@ -76,6 +77,7 @@ class AuthNotifier extends AsyncNotifier<AuthUser?> {
             email: email,
             password: password,
             role: role,
+            phone: phone,
           );
       await ref.read(sessionStoreProvider).write(StoredSession.fromUser(user));
       return user;

@@ -95,6 +95,19 @@ class $UsersTable extends Users with TableInfo<$UsersTable, User> {
     ),
     defaultValue: const Constant(true),
   );
+  static const VerificationMeta _phoneMeta = const VerificationMeta('phone');
+  @override
+  late final GeneratedColumn<String> phone = GeneratedColumn<String>(
+    'phone',
+    aliasedName,
+    true,
+    additionalChecks: GeneratedColumn.checkTextLength(
+      minTextLength: 6,
+      maxTextLength: 20,
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -104,6 +117,7 @@ class $UsersTable extends Users with TableInfo<$UsersTable, User> {
     role,
     createdAt,
     isActive,
+    phone,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -159,6 +173,12 @@ class $UsersTable extends Users with TableInfo<$UsersTable, User> {
         isActive.isAcceptableOrUnknown(data['is_active']!, _isActiveMeta),
       );
     }
+    if (data.containsKey('phone')) {
+      context.handle(
+        _phoneMeta,
+        phone.isAcceptableOrUnknown(data['phone']!, _phoneMeta),
+      );
+    }
     return context;
   }
 
@@ -198,6 +218,10 @@ class $UsersTable extends Users with TableInfo<$UsersTable, User> {
         DriftSqlType.bool,
         data['${effectivePrefix}is_active'],
       )!,
+      phone: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}phone'],
+      ),
     );
   }
 
@@ -222,6 +246,12 @@ class User extends DataClass implements Insertable<User> {
   /// lamanya ditolak saat `/auth/me` dipanggil. Barisnya **tidak** dihapus:
   /// pesanan lama harus tetap menunjuk ke pembeli yang sah.
   final bool isActive;
+
+  /// Nomor telepon kontak (opsional). Admin tidak wajib mengisi; yang butuh
+  /// justru pembeli (dihubungi merchant saat pick-up) dan merchant (dihubungi
+  /// pembeli saat barang bermasalah). Disimpan dalam bentuk ternormalisasi
+  /// `+62...` supaya tombol "Telepon"/"WhatsApp" bisa dipakai langsung.
+  final String? phone;
   const User({
     required this.id,
     required this.email,
@@ -230,6 +260,7 @@ class User extends DataClass implements Insertable<User> {
     required this.role,
     required this.createdAt,
     required this.isActive,
+    this.phone,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -243,6 +274,9 @@ class User extends DataClass implements Insertable<User> {
     }
     map['created_at'] = Variable<DateTime>(createdAt);
     map['is_active'] = Variable<bool>(isActive);
+    if (!nullToAbsent || phone != null) {
+      map['phone'] = Variable<String>(phone);
+    }
     return map;
   }
 
@@ -255,6 +289,9 @@ class User extends DataClass implements Insertable<User> {
       role: Value(role),
       createdAt: Value(createdAt),
       isActive: Value(isActive),
+      phone: phone == null && nullToAbsent
+          ? const Value.absent()
+          : Value(phone),
     );
   }
 
@@ -273,6 +310,7 @@ class User extends DataClass implements Insertable<User> {
       ),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       isActive: serializer.fromJson<bool>(json['isActive']),
+      phone: serializer.fromJson<String?>(json['phone']),
     );
   }
   @override
@@ -288,6 +326,7 @@ class User extends DataClass implements Insertable<User> {
       ),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'isActive': serializer.toJson<bool>(isActive),
+      'phone': serializer.toJson<String?>(phone),
     };
   }
 
@@ -299,6 +338,7 @@ class User extends DataClass implements Insertable<User> {
     UserRole? role,
     DateTime? createdAt,
     bool? isActive,
+    Value<String?> phone = const Value.absent(),
   }) => User(
     id: id ?? this.id,
     email: email ?? this.email,
@@ -307,6 +347,7 @@ class User extends DataClass implements Insertable<User> {
     role: role ?? this.role,
     createdAt: createdAt ?? this.createdAt,
     isActive: isActive ?? this.isActive,
+    phone: phone.present ? phone.value : this.phone,
   );
   User copyWithCompanion(UsersCompanion data) {
     return User(
@@ -319,6 +360,7 @@ class User extends DataClass implements Insertable<User> {
       role: data.role.present ? data.role.value : this.role,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       isActive: data.isActive.present ? data.isActive.value : this.isActive,
+      phone: data.phone.present ? data.phone.value : this.phone,
     );
   }
 
@@ -331,14 +373,23 @@ class User extends DataClass implements Insertable<User> {
           ..write('name: $name, ')
           ..write('role: $role, ')
           ..write('createdAt: $createdAt, ')
-          ..write('isActive: $isActive')
+          ..write('isActive: $isActive, ')
+          ..write('phone: $phone')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, email, passwordHash, name, role, createdAt, isActive);
+  int get hashCode => Object.hash(
+    id,
+    email,
+    passwordHash,
+    name,
+    role,
+    createdAt,
+    isActive,
+    phone,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -349,7 +400,8 @@ class User extends DataClass implements Insertable<User> {
           other.name == this.name &&
           other.role == this.role &&
           other.createdAt == this.createdAt &&
-          other.isActive == this.isActive);
+          other.isActive == this.isActive &&
+          other.phone == this.phone);
 }
 
 class UsersCompanion extends UpdateCompanion<User> {
@@ -360,6 +412,7 @@ class UsersCompanion extends UpdateCompanion<User> {
   final Value<UserRole> role;
   final Value<DateTime> createdAt;
   final Value<bool> isActive;
+  final Value<String?> phone;
   const UsersCompanion({
     this.id = const Value.absent(),
     this.email = const Value.absent(),
@@ -368,6 +421,7 @@ class UsersCompanion extends UpdateCompanion<User> {
     this.role = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.isActive = const Value.absent(),
+    this.phone = const Value.absent(),
   });
   UsersCompanion.insert({
     this.id = const Value.absent(),
@@ -377,6 +431,7 @@ class UsersCompanion extends UpdateCompanion<User> {
     required UserRole role,
     this.createdAt = const Value.absent(),
     this.isActive = const Value.absent(),
+    this.phone = const Value.absent(),
   }) : email = Value(email),
        passwordHash = Value(passwordHash),
        name = Value(name),
@@ -389,6 +444,7 @@ class UsersCompanion extends UpdateCompanion<User> {
     Expression<String>? role,
     Expression<DateTime>? createdAt,
     Expression<bool>? isActive,
+    Expression<String>? phone,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -398,6 +454,7 @@ class UsersCompanion extends UpdateCompanion<User> {
       if (role != null) 'role': role,
       if (createdAt != null) 'created_at': createdAt,
       if (isActive != null) 'is_active': isActive,
+      if (phone != null) 'phone': phone,
     });
   }
 
@@ -409,6 +466,7 @@ class UsersCompanion extends UpdateCompanion<User> {
     Value<UserRole>? role,
     Value<DateTime>? createdAt,
     Value<bool>? isActive,
+    Value<String?>? phone,
   }) {
     return UsersCompanion(
       id: id ?? this.id,
@@ -418,6 +476,7 @@ class UsersCompanion extends UpdateCompanion<User> {
       role: role ?? this.role,
       createdAt: createdAt ?? this.createdAt,
       isActive: isActive ?? this.isActive,
+      phone: phone ?? this.phone,
     );
   }
 
@@ -447,6 +506,9 @@ class UsersCompanion extends UpdateCompanion<User> {
     if (isActive.present) {
       map['is_active'] = Variable<bool>(isActive.value);
     }
+    if (phone.present) {
+      map['phone'] = Variable<String>(phone.value);
+    }
     return map;
   }
 
@@ -459,7 +521,8 @@ class UsersCompanion extends UpdateCompanion<User> {
           ..write('name: $name, ')
           ..write('role: $role, ')
           ..write('createdAt: $createdAt, ')
-          ..write('isActive: $isActive')
+          ..write('isActive: $isActive, ')
+          ..write('phone: $phone')
           ..write(')'))
         .toString();
   }
@@ -1976,6 +2039,7 @@ typedef $$UsersTableCreateCompanionBuilder =
       required UserRole role,
       Value<DateTime> createdAt,
       Value<bool> isActive,
+      Value<String?> phone,
     });
 typedef $$UsersTableUpdateCompanionBuilder =
     UsersCompanion Function({
@@ -1986,6 +2050,7 @@ typedef $$UsersTableUpdateCompanionBuilder =
       Value<UserRole> role,
       Value<DateTime> createdAt,
       Value<bool> isActive,
+      Value<String?> phone,
     });
 
 class $$UsersTableFilterComposer extends Composer<_$AppDatabase, $UsersTable> {
@@ -2029,6 +2094,11 @@ class $$UsersTableFilterComposer extends Composer<_$AppDatabase, $UsersTable> {
 
   ColumnFilters<bool> get isActive => $composableBuilder(
     column: $table.isActive,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get phone => $composableBuilder(
+    column: $table.phone,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -2076,6 +2146,11 @@ class $$UsersTableOrderingComposer
     column: $table.isActive,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get phone => $composableBuilder(
+    column: $table.phone,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$UsersTableAnnotationComposer
@@ -2109,6 +2184,9 @@ class $$UsersTableAnnotationComposer
 
   GeneratedColumn<bool> get isActive =>
       $composableBuilder(column: $table.isActive, builder: (column) => column);
+
+  GeneratedColumn<String> get phone =>
+      $composableBuilder(column: $table.phone, builder: (column) => column);
 }
 
 class $$UsersTableTableManager
@@ -2146,6 +2224,7 @@ class $$UsersTableTableManager
                 Value<UserRole> role = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<bool> isActive = const Value.absent(),
+                Value<String?> phone = const Value.absent(),
               }) => UsersCompanion(
                 id: id,
                 email: email,
@@ -2154,6 +2233,7 @@ class $$UsersTableTableManager
                 role: role,
                 createdAt: createdAt,
                 isActive: isActive,
+                phone: phone,
               ),
           createCompanionCallback:
               ({
@@ -2164,6 +2244,7 @@ class $$UsersTableTableManager
                 required UserRole role,
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<bool> isActive = const Value.absent(),
+                Value<String?> phone = const Value.absent(),
               }) => UsersCompanion.insert(
                 id: id,
                 email: email,
@@ -2172,6 +2253,7 @@ class $$UsersTableTableManager
                 role: role,
                 createdAt: createdAt,
                 isActive: isActive,
+                phone: phone,
               ),
           withReferenceMapper: (p0) => p0
               .map((e) => (e.readTable(table), BaseReferences(db, table, e)))

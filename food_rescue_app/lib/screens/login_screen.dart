@@ -30,6 +30,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _nameController = TextEditingController();
   final _emailController = TextEditingController(text: 'buyer@foodrescue.id');
   final _passwordController = TextEditingController(text: 'DemoFood123');
+  final _phoneController = TextEditingController();
 
   bool _isRegister = false;
   UserRole _role = UserRole.buyer;
@@ -39,6 +40,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     _nameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
+    _phoneController.dispose();
     super.dispose();
   }
 
@@ -61,6 +63,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         email: _emailController.text.trim(),
         password: _passwordController.text,
         role: _role,
+        // Kosong = tidak diisi; server menganggapnya null.
+        phone: _phoneController.text.trim(),
       );
     } else {
       await notifier.login(
@@ -109,8 +113,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       end: Alignment.bottomRight,
                       colors: [AppColors.gradientStart, AppColors.gradientEnd],
                     ),
-                    borderRadius:
-                        BorderRadius.vertical(bottom: Radius.circular(32)),
+                    borderRadius: BorderRadius.vertical(
+                      bottom: Radius.circular(32),
+                    ),
                   ),
                   child: Column(
                     children: [
@@ -118,7 +123,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         width: 72,
                         height: 72,
                         decoration: BoxDecoration(
-                          color: AppColors.textOnPrimary.withValues(alpha: 0.18),
+                          color: AppColors.textOnPrimary.withValues(
+                            alpha: 0.18,
+                          ),
                           shape: BoxShape.circle,
                         ),
                         alignment: Alignment.center,
@@ -187,6 +194,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 Validators.minLength(v, label: 'Nama', min: 2),
                           ),
                           const SizedBox(height: AppSpacing.lg),
+                          AppTextField(
+                            label: 'Nomor Telepon (opsional)',
+                            hint: '081234567890',
+                            prefixIcon: Icons.phone_outlined,
+                            keyboardType: TextInputType.phone,
+                            textInputAction: TextInputAction.next,
+                            controller: _phoneController,
+                            validator: Validators.phone,
+                          ),
                         ],
 
                         AppTextField(
@@ -208,8 +224,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           textInputAction: TextInputAction.done,
                           autofillHints: const [AutofillHints.password],
                           controller: _passwordController,
-                          validator: (v) =>
-                              Validators.minLength(v, label: 'Password', min: 8),
+                          validator: (v) => Validators.minLength(
+                            v,
+                            label: 'Password',
+                            min: 8,
+                          ),
                         ),
 
                         if (_isRegister) ...[
@@ -223,7 +242,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           const SizedBox(height: AppSpacing.sm),
                           Row(
                             children: [
-                              for (final role in [UserRole.buyer, UserRole.merchant])
+                              for (final role in [
+                                UserRole.buyer,
+                                UserRole.merchant,
+                              ])
                                 Padding(
                                   padding: const EdgeInsets.only(
                                     right: AppSpacing.sm,

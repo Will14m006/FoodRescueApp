@@ -82,6 +82,9 @@ class AdminUser {
   final DateTime? createdAt;
   final bool isActive;
 
+  /// Nomor telepon opsional (`+62...`). Admin tidak wajib punya.
+  final String? phone;
+
   const AdminUser({
     required this.id,
     required this.name,
@@ -89,6 +92,7 @@ class AdminUser {
     required this.role,
     this.createdAt,
     this.isActive = true,
+    this.phone,
   });
 
   factory AdminUser.fromJson(Map<String, dynamic> json) {
@@ -102,6 +106,7 @@ class AdminUser {
       role: UserRole.fromName(json['role'] as String?),
       createdAt: DateTime.tryParse(json['createdAt'] as String? ?? ''),
       isActive: json['isActive'] as bool? ?? true,
+      phone: json['phone'] as String?,
     );
   }
 }
@@ -132,8 +137,36 @@ class AdminUserDetail {
   }
 }
 
+/// Ringkasan satu toko untuk filter dashboard admin: total pesanan,
+/// pendapatan (tanpa pesanan batal), dan pesanan yang masih menunggu.
+class AdminStoreSummary {
+  final String storeName;
+  final int merchantId;
+  final int orders;
+  final int revenue;
+  final int pending;
+
+  const AdminStoreSummary({
+    required this.storeName,
+    required this.merchantId,
+    required this.orders,
+    required this.revenue,
+    required this.pending,
+  });
+
+  AdminStoreSummary copyWith({int? orders, int? revenue, int? pending}) {
+    return AdminStoreSummary(
+      storeName: storeName,
+      merchantId: merchantId,
+      orders: orders ?? this.orders,
+      revenue: revenue ?? this.revenue,
+      pending: pending ?? this.pending,
+    );
+  }
+}
+
 abstract class AdminRepository {
-  Future<AdminStats> stats({required String token});
+  Future<AdminStats> stats({required String token, int? merchantId});
   Future<List<AdminUser>> users({
     required String token,
     UserRole? role,
@@ -153,6 +186,7 @@ abstract class AdminRepository {
     required String email,
     required String password,
     required String storeName,
+    String? phone,
   });
 
   /// Tangguhkan (`false`) atau aktifkan kembali (`true`) akun.
@@ -175,11 +209,12 @@ class ApiAdminRepository implements AdminRepository {
   final ApiClient api;
 
   @override
-  Future<AdminStats> stats({required String token}) async {
+  Future<AdminStats> stats({required String token, int? merchantId}) async {
     final body = await api.request(
       method: 'GET',
       path: '/admin/stats',
       token: token,
+      query: {if (merchantId != null) 'merchantId': '$merchantId'},
     );
     return AdminStats.fromJson(body);
   }
@@ -231,6 +266,7 @@ class ApiAdminRepository implements AdminRepository {
     required String email,
     required String password,
     required String storeName,
+    String? phone,
   }) async {
     final body = await api.request(
       method: 'POST',
@@ -241,6 +277,7 @@ class ApiAdminRepository implements AdminRepository {
         'email': email,
         'password': password,
         'storeName': storeName,
+        'phone': ?phone,
       },
     );
     final user = body['user'];

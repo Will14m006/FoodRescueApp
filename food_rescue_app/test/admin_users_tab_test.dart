@@ -26,20 +26,21 @@ class _FakeAdminRepo implements AdminRepository {
   final created = <String>[];
 
   @override
-  Future<AdminStats> stats({required String token}) async => const AdminStats(
-    totalUsers: 0,
-    buyers: 0,
-    merchants: 0,
-    admins: 0,
-    stores: 0,
-    activeFoods: 0,
-    remainingQuota: 0,
-    totalOrders: 0,
-    pendingOrders: 0,
-    completedOrders: 0,
-    cancelledOrders: 0,
-    revenue: 0,
-  );
+  Future<AdminStats> stats({required String token, int? merchantId}) async =>
+      const AdminStats(
+        totalUsers: 0,
+        buyers: 0,
+        merchants: 0,
+        admins: 0,
+        stores: 0,
+        activeFoods: 0,
+        remainingQuota: 0,
+        totalOrders: 0,
+        pendingOrders: 0,
+        completedOrders: 0,
+        cancelledOrders: 0,
+        revenue: 0,
+      );
 
   @override
   Future<List<AdminUser>> users({
@@ -83,6 +84,7 @@ class _FakeAdminRepo implements AdminRepository {
     required String email,
     required String password,
     required String storeName,
+    String? phone,
   }) async {
     created.add(storeName);
     return AdminUser(id: 3, name: name, email: email, role: UserRole.merchant);
@@ -170,7 +172,8 @@ void main() {
     await tester.enterText(find.byType(TextFormField).at(0), 'Sari');
     await tester.enterText(find.byType(TextFormField).at(1), 'Warung Sari');
     await tester.enterText(find.byType(TextFormField).at(2), 'sari@test.com');
-    await tester.enterText(find.byType(TextFormField).at(3), 'PasswordKuat123');
+    await tester.enterText(find.byType(TextFormField).at(3), '081234567890');
+    await tester.enterText(find.byType(TextFormField).at(4), 'PasswordKuat123');
     await tester.tap(find.text('Buat Merchant'));
     await tester.pumpAndSettle();
 
@@ -189,7 +192,8 @@ void main() {
     await tester.enterText(find.byType(TextFormField).at(0), 'Sari');
     await tester.enterText(find.byType(TextFormField).at(1), 'Warung Sari');
     await tester.enterText(find.byType(TextFormField).at(2), 'bukan-email');
-    await tester.enterText(find.byType(TextFormField).at(3), 'PasswordKuat123');
+    await tester.enterText(find.byType(TextFormField).at(3), '081234567890');
+    await tester.enterText(find.byType(TextFormField).at(4), 'PasswordKuat123');
     await tester.tap(find.text('Buat Merchant'));
     await tester.pumpAndSettle();
 

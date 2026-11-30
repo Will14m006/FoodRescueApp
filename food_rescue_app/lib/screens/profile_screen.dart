@@ -8,6 +8,7 @@ import '../providers/auth_provider.dart';
 import '../providers/orders_provider.dart';
 import '../repositories/auth_repository.dart';
 import '../routes/app_routes.dart';
+import '../widgets/app_dock.dart';
 import '../widgets/responsive_body.dart';
 
 class ProfileScreen extends ConsumerWidget {
@@ -105,9 +106,13 @@ class ProfileScreen extends ConsumerWidget {
       context: context,
       applicationName: 'Food Rescue',
       applicationVersion: '1.0.0',
-      applicationIcon: const Icon(Icons.eco_rounded,
-          size: 40, color: AppColors.primary),
-      applicationLegalese: 'Proyek Akhir PBL Pemrograman Mobile\n'
+      applicationIcon: const Icon(
+        Icons.eco_rounded,
+        size: 40,
+        color: AppColors.primary,
+      ),
+      applicationLegalese:
+          'Proyek Akhir PBL Pemrograman Mobile\n'
           'Menyelamatkan makanan surplus, mengurangi limbah pangan.',
       children: [
         const SizedBox(height: AppSpacing.md),
@@ -126,6 +131,7 @@ class ProfileScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppColors.background,
+      bottomNavigationBar: const RoleDock(active: DockTab.profile),
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -179,7 +185,7 @@ class ProfileScreen extends ConsumerWidget {
                       _MenuTile(
                         icon: Icons.edit_rounded,
                         title: 'Edit Profil',
-                        subtitle: 'Ubah nama & email kamu',
+                        subtitle: 'Ubah nama, email & nomor telepon',
                         onTap: () async {
                           await Navigator.pushNamed(
                             context,
@@ -284,8 +290,9 @@ class _Header extends StatelessWidget {
             children: [
               Text(
                 'Profil',
-                style: AppTextStyles.headline
-                    .copyWith(color: AppColors.textOnPrimary),
+                style: AppTextStyles.headline.copyWith(
+                  color: AppColors.textOnPrimary,
+                ),
               ),
               const Spacer(),
               IconButton(
@@ -325,8 +332,9 @@ class _Header extends StatelessWidget {
           const SizedBox(height: AppSpacing.md + 2),
           Text(
             user?.name ?? 'Pengguna',
-            style:
-                AppTextStyles.headline.copyWith(color: AppColors.textOnPrimary),
+            style: AppTextStyles.headline.copyWith(
+              color: AppColors.textOnPrimary,
+            ),
           ),
           const SizedBox(height: AppSpacing.xs + 2),
           Text(
@@ -336,6 +344,16 @@ class _Header extends StatelessWidget {
               fontSize: 13,
             ),
           ),
+          if (user?.phone != null) ...[
+            const SizedBox(height: 2),
+            Text(
+              user!.phone!,
+              style: AppTextStyles.caption.copyWith(
+                color: AppColors.textOnPrimary.withValues(alpha: 0.85),
+                fontSize: 12,
+              ),
+            ),
+          ],
           const SizedBox(height: AppSpacing.sm),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
@@ -427,7 +445,9 @@ class _MenuTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accent = destructive ? AppColors.error : AppColors.primaryDark;
-    final accentBg = destructive ? AppColors.errorLight : AppColors.primaryLight;
+    final accentBg = destructive
+        ? AppColors.errorLight
+        : AppColors.primaryLight;
 
     // P8: Material + InkWell = ripple feedback, target sentuh penuh,
     // dan otomatis terbaca sebagai tombol oleh screen reader.

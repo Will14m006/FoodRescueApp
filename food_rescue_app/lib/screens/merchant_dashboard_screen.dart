@@ -18,6 +18,7 @@ import '../providers/orders_provider.dart';
 import '../repositories/merchant_repository.dart';
 import '../routes/app_routes.dart';
 import '../widgets/circle_icon_button.dart';
+import '../widgets/app_dock.dart';
 import '../widgets/empty_state_view.dart';
 import '../widgets/food_image.dart';
 import '../widgets/responsive_body.dart';
@@ -33,10 +34,14 @@ class MerchantDashboardScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppColors.background,
+      bottomNavigationBar: const RoleDock(active: DockTab.home),
       body: SafeArea(
         child: Column(
           children: [
-            _Header(storeName: profileAsync.valueOrNull?.storeName, name: user?.name),
+            _Header(
+              storeName: profileAsync.valueOrNull?.storeName,
+              name: user?.name,
+            ),
             Expanded(
               child: ResponsiveBody(
                 maxWidth: 900,
@@ -97,8 +102,11 @@ class _Header extends ConsumerWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.storefront_rounded,
-                  color: AppColors.textOnPrimary, size: 22),
+              const Icon(
+                Icons.storefront_rounded,
+                color: AppColors.textOnPrimary,
+                size: 22,
+              ),
               const SizedBox(width: AppSpacing.sm),
               Text(
                 'Dashboard Merchant',
@@ -118,7 +126,8 @@ class _Header extends ConsumerWidget {
               CircleIconButton(
                 icon: Icons.person_rounded,
                 tooltip: 'Profil',
-                onPressed: () => Navigator.pushNamed(context, AppRoutes.profile),
+                onPressed: () =>
+                    Navigator.pushNamed(context, AppRoutes.profile),
               ),
             ],
           ),
@@ -134,8 +143,11 @@ class _Header extends ConsumerWidget {
           const SizedBox(height: AppSpacing.sm + 2),
           Row(
             children: [
-              const Icon(Icons.badge_outlined,
-                  color: AppColors.textOnPrimary, size: 14),
+              const Icon(
+                Icons.badge_outlined,
+                color: AppColors.textOnPrimary,
+                size: 14,
+              ),
               const SizedBox(width: 4),
               Text(
                 'Masuk sebagai ${name ?? 'Merchant'}',
@@ -214,7 +226,9 @@ class _MerchantBody extends ConsumerWidget {
           const SizedBox(height: AppSpacing.xl),
           Row(
             children: [
-              Expanded(child: _SectionTitle(title: 'Stok makanan', subtitle: null)),
+              Expanded(
+                child: _SectionTitle(title: 'Stok makanan', subtitle: null),
+              ),
               TextButton.icon(
                 onPressed: () => _showAddFoodSheet(context, ref),
                 icon: const Icon(Icons.add_rounded, size: 18),
@@ -256,10 +270,26 @@ class _StatsGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cards = [
-      (label: 'Pesanan', value: '${stats.totalOrders}', icon: Icons.receipt_long_rounded),
-      (label: 'Porsi terjual', value: '${stats.portionsSold}', icon: Icons.restaurant_rounded),
-      (label: 'Pendapatan', value: Formatters.rupiah(stats.revenue), icon: Icons.payments_rounded),
-      (label: 'Sisa porsi', value: '${stats.remainingQuota}', icon: Icons.inventory_2_rounded),
+      (
+        label: 'Pesanan',
+        value: '${stats.totalOrders}',
+        icon: Icons.receipt_long_rounded,
+      ),
+      (
+        label: 'Porsi terjual',
+        value: '${stats.portionsSold}',
+        icon: Icons.restaurant_rounded,
+      ),
+      (
+        label: 'Pendapatan',
+        value: Formatters.rupiah(stats.revenue),
+        icon: Icons.payments_rounded,
+      ),
+      (
+        label: 'Sisa porsi',
+        value: '${stats.remainingQuota}',
+        icon: Icons.inventory_2_rounded,
+      ),
     ];
 
     return LayoutBuilder(
@@ -273,11 +303,14 @@ class _StatsGrid extends StatelessWidget {
           runSpacing: AppSpacing.sm,
           children: [
             for (final card in cards)
-              SizedBox(width: width, child: _StatTile(
-                icon: card.icon,
-                label: card.label,
-                value: card.value,
-              )),
+              SizedBox(
+                width: width,
+                child: _StatTile(
+                  icon: card.icon,
+                  label: card.label,
+                  value: card.value,
+                ),
+              ),
           ],
         );
       },
@@ -427,7 +460,8 @@ class _PendingOrderCard extends ConsumerWidget {
             child: const Text('Batal'),
           ),
           ElevatedButton(
-            onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
+            onPressed: () =>
+                Navigator.pop(dialogContext, controller.text.trim()),
             child: const Text('Selesai'),
           ),
         ],
@@ -437,10 +471,9 @@ class _PendingOrderCard extends ConsumerWidget {
     if (code == null || code.isEmpty || !context.mounted) return;
 
     try {
-      await ref.read(ordersProvider.notifier).complete(
-            orderId: order.id,
-            pickupCode: code,
-          );
+      await ref
+          .read(ordersProvider.notifier)
+          .complete(orderId: order.id, pickupCode: code);
       if (context.mounted) {
         AppFeedback.success(context, 'Pesanan ${order.buyerName} selesai.');
       }
@@ -549,9 +582,7 @@ class _FoodRow extends ConsumerWidget {
             ),
             ListTile(
               leading: const Icon(Icons.photo_camera_outlined),
-              title: Text(
-                food.imageUrl == null ? 'Tambah foto' : 'Ganti foto',
-              ),
+              title: Text(food.imageUrl == null ? 'Tambah foto' : 'Ganti foto'),
               onTap: () {
                 Navigator.pop(sheetContext);
                 _changePhoto(context, ref);
@@ -621,7 +652,9 @@ class _FoodRow extends ConsumerWidget {
     }
 
     try {
-      await ref.read(merchantFoodsProvider.notifier).uploadPhoto(
+      await ref
+          .read(merchantFoodsProvider.notifier)
+          .uploadPhoto(
             foodId: food.id,
             bytes: picked.bytes,
             contentType: picked.contentType,
@@ -729,7 +762,9 @@ class _FoodRow extends ConsumerWidget {
                     child: TextField(
                       controller: original,
                       keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(labelText: 'Harga asli'),
+                      decoration: const InputDecoration(
+                        labelText: 'Harga asli',
+                      ),
                     ),
                   ),
                   const SizedBox(width: AppSpacing.sm),
@@ -737,8 +772,9 @@ class _FoodRow extends ConsumerWidget {
                     child: TextField(
                       controller: discount,
                       keyboardType: TextInputType.number,
-                      decoration:
-                          const InputDecoration(labelText: 'Harga diskon'),
+                      decoration: const InputDecoration(
+                        labelText: 'Harga diskon',
+                      ),
                     ),
                   ),
                 ],
@@ -786,7 +822,9 @@ class _FoodRow extends ConsumerWidget {
         throw StateError('Jam ambil tidak boleh kosong.');
       }
 
-      await ref.read(merchantFoodsProvider.notifier).updateFood(
+      await ref
+          .read(merchantFoodsProvider.notifier)
+          .updateFood(
             foodId: food.id,
             name: newName,
             description: description.text.trim(),
@@ -822,8 +860,10 @@ class _FoodRow extends ConsumerWidget {
             child: const Text('Batal'),
           ),
           ElevatedButton(
-            onPressed: () =>
-                Navigator.pop(dialogContext, int.tryParse(controller.text.trim())),
+            onPressed: () => Navigator.pop(
+              dialogContext,
+              int.tryParse(controller.text.trim()),
+            ),
             child: const Text('Simpan'),
           ),
         ],
@@ -855,8 +895,7 @@ class _SectionTitle extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(title, style: AppTextStyles.bodyStrong.copyWith(fontSize: 16)),
-        if (subtitle != null)
-          Text(subtitle!, style: AppTextStyles.caption),
+        if (subtitle != null) Text(subtitle!, style: AppTextStyles.caption),
       ],
     );
   }
@@ -961,7 +1000,10 @@ class _SetupStoreFormState extends ConsumerState<_SetupStoreForm> {
                 : () async {
                     final name = _controller.text.trim();
                     if (name.length < 2) {
-                      AppFeedback.error(context, 'Nama toko minimal 2 karakter.');
+                      AppFeedback.error(
+                        context,
+                        'Nama toko minimal 2 karakter.',
+                      );
                       return;
                     }
                     await ref
@@ -1032,11 +1074,16 @@ Future<void> _showAddFoodSheet(BuildContext context, WidgetRef ref) async {
                       ? const Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(Icons.add_a_photo_outlined,
-                                color: AppColors.primary, size: 26),
+                            Icon(
+                              Icons.add_a_photo_outlined,
+                              color: AppColors.primary,
+                              size: 26,
+                            ),
                             SizedBox(height: 6),
-                            Text('Tambah foto menu (opsional)',
-                                style: TextStyle(fontSize: 12)),
+                            Text(
+                              'Tambah foto menu (opsional)',
+                              style: TextStyle(fontSize: 12),
+                            ),
                           ],
                         )
                       : Image.memory(
@@ -1052,94 +1099,98 @@ Future<void> _showAddFoodSheet(BuildContext context, WidgetRef ref) async {
                 textCapitalization: TextCapitalization.words,
                 decoration: const InputDecoration(labelText: 'Nama makanan'),
               ),
-            const SizedBox(height: AppSpacing.md),
-            TextField(
-              controller: description,
-              decoration: const InputDecoration(labelText: 'Deskripsi'),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: original,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'Harga asli'),
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: TextField(
-                    controller: discount,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'Harga diskon'),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.md),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: quota,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'Kuota'),
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  flex: 2,
-                  child: TextField(
-                    controller: window,
-                    decoration:
-                        const InputDecoration(labelText: 'Jam ambil'),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.xl),
-            if (formError != null) ...[
-              Text(
-                formError!,
-                style: AppTextStyles.caption.copyWith(color: AppColors.error),
+              const SizedBox(height: AppSpacing.md),
+              TextField(
+                controller: description,
+                decoration: const InputDecoration(labelText: 'Deskripsi'),
               ),
-              const SizedBox(height: AppSpacing.sm),
-            ],
-            ElevatedButton(
-              onPressed: () {
-                // Validasi di sini, bukan setelah sheet ditutup: pesan error
-                // harus terlihat di samping field yang salah.
-                final o = int.tryParse(original.text.trim());
-                final d = int.tryParse(discount.text.trim());
-                final q = int.tryParse(quota.text.trim());
-                final String? error;
-                if (name.text.trim().length < 2) {
-                  error = 'Nama makanan minimal 2 karakter.';
-                } else if (o == null || o <= 0) {
-                  error = 'Harga asli harus angka lebih dari 0.';
-                } else if (d == null || d <= 0) {
-                  error = 'Harga diskon harus angka lebih dari 0.';
-                } else if (d > o) {
-                  error = 'Harga diskon tidak boleh lebih besar dari harga asli '
-                      '(Rp ${Formatters.rupiah(o)}).';
-                } else if (q == null || q < 1) {
-                  error = 'Kuota minimal 1 porsi.';
-                } else {
-                  error = null;
-                }
+              const SizedBox(height: AppSpacing.md),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: original,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'Harga asli',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: TextField(
+                      controller: discount,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'Harga diskon',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: quota,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(labelText: 'Kuota'),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    flex: 2,
+                    child: TextField(
+                      controller: window,
+                      decoration: const InputDecoration(labelText: 'Jam ambil'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.xl),
+              if (formError != null) ...[
+                Text(
+                  formError!,
+                  style: AppTextStyles.caption.copyWith(color: AppColors.error),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+              ],
+              ElevatedButton(
+                onPressed: () {
+                  // Validasi di sini, bukan setelah sheet ditutup: pesan error
+                  // harus terlihat di samping field yang salah.
+                  final o = int.tryParse(original.text.trim());
+                  final d = int.tryParse(discount.text.trim());
+                  final q = int.tryParse(quota.text.trim());
+                  final String? error;
+                  if (name.text.trim().length < 2) {
+                    error = 'Nama makanan minimal 2 karakter.';
+                  } else if (o == null || o <= 0) {
+                    error = 'Harga asli harus angka lebih dari 0.';
+                  } else if (d == null || d <= 0) {
+                    error = 'Harga diskon harus angka lebih dari 0.';
+                  } else if (d > o) {
+                    error =
+                        'Harga diskon tidak boleh lebih besar dari harga asli '
+                        '(Rp ${Formatters.rupiah(o)}).';
+                  } else if (q == null || q < 1) {
+                    error = 'Kuota minimal 1 porsi.';
+                  } else {
+                    error = null;
+                  }
 
-                if (error != null) {
-                  setSheetState(() => formError = error);
-                  return;
-                }
-                Navigator.pop(sheetContext, true);
-              },
-              child: const Text('Simpan'),
-            ),
-          ],
+                  if (error != null) {
+                    setSheetState(() => formError = error);
+                    return;
+                  }
+                  Navigator.pop(sheetContext, true);
+                },
+                child: const Text('Simpan'),
+              ),
+            ],
+          ),
         ),
-      ),
       ),
     ),
   );
@@ -1170,7 +1221,9 @@ Future<void> _showAddFoodSheet(BuildContext context, WidgetRef ref) async {
       );
     }
 
-    final created = await ref.read(merchantFoodsProvider.notifier).create(
+    final created = await ref
+        .read(merchantFoodsProvider.notifier)
+        .create(
           name: name.text.trim(),
           description: description.text.trim(),
           originalPrice: originalPrice,
@@ -1186,7 +1239,9 @@ Future<void> _showAddFoodSheet(BuildContext context, WidgetRef ref) async {
     // foto (bisa ditambahkan lewat menu Kelola).
     if (picked != null && created != null) {
       try {
-        await ref.read(merchantFoodsProvider.notifier).uploadPhoto(
+        await ref
+            .read(merchantFoodsProvider.notifier)
+            .uploadPhoto(
               foodId: created.id,
               bytes: picked!.bytes,
               contentType: picked!.contentType,

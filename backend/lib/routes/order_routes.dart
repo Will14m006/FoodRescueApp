@@ -60,10 +60,11 @@ Router orderRoutes({required AppDatabase db, required JwtService jwt}) {
           if (merchant == null) {
             return ApiResponse.ok({'orders': <Object>[], 'count': 0});
           }
-          allowedFoodIds = await (db.select(db.surplusFoods)
-                ..where((t) => t.merchantId.equals(merchant.id)))
-              .map((t) => t.id)
-              .get();
+          allowedFoodIds =
+              await (db.select(db.surplusFoods)
+                    ..where((t) => t.merchantId.equals(merchant.id)))
+                  .map((t) => t.id)
+                  .get();
           if (allowedFoodIds.isEmpty) {
             return ApiResponse.ok({'orders': <Object>[], 'count': 0});
           }
@@ -95,8 +96,7 @@ Router orderRoutes({required AppDatabase db, required JwtService jwt}) {
       final auth = authenticatedUser(request);
       final orderId = int.tryParse(request.params['id'] ?? '');
 
-      final order =
-          orderId == null ? null : await _orderById(db, orderId);
+      final order = orderId == null ? null : await _orderById(db, orderId);
       if (order == null || !await mayView(db, auth, order)) {
         throw const ApiException(404, 'Pesanan tidak ditemukan.');
       }
@@ -109,44 +109,43 @@ Router orderRoutes({required AppDatabase db, required JwtService jwt}) {
   // Merchant memvalidasi kode pick-up saat pembeli mengambil makanan.
   router.post(
     '/orders/<id>/complete',
-    authGuard(jwt, roles: {UserRole.merchant, UserRole.admin})(
-      (Request request) async {
-        final auth = authenticatedUser(request);
-        final body = await readJsonObject(request);
+    authGuard(jwt, roles: {UserRole.merchant, UserRole.admin})((
+      Request request,
+    ) async {
+      final auth = authenticatedUser(request);
+      final body = await readJsonObject(request);
 
-        // Kode wajib dikirim ulang: merchant harus benar-benar membaca kode
-        // dari pembeli, bukan sekadar menekan tombol pada pesanan mana pun.
-        final code = requireString(body, 'pickupCode', maxLength: 40);
-        final orderId = int.tryParse(request.params['id'] ?? '');
+      // Kode wajib dikirim ulang: merchant harus benar-benar membaca kode
+      // dari pembeli, bukan sekadar menekan tombol pada pesanan mana pun.
+      final code = requireString(body, 'pickupCode', maxLength: 40);
+      final orderId = int.tryParse(request.params['id'] ?? '');
 
-        final order =
-            orderId == null ? null : await _orderById(db, orderId);
-        if (order == null || !await mayView(db, auth, order)) {
-          throw const ApiException(404, 'Pesanan tidak ditemukan.');
-        }
-        if (order.status != OrderStatus.pending) {
-          throw const ApiException(
-            409,
-            'Hanya pesanan berstatus pending yang bisa diselesaikan.',
-            code: 'invalid_status',
-          );
-        }
-        if (order.pickupCode != code.trim().toUpperCase()) {
-          throw const ApiException(
-            422,
-            'Kode pick-up tidak cocok dengan pesanan ini.',
-            code: 'pickup_code_mismatch',
-          );
-        }
+      final order = orderId == null ? null : await _orderById(db, orderId);
+      if (order == null || !await mayView(db, auth, order)) {
+        throw const ApiException(404, 'Pesanan tidak ditemukan.');
+      }
+      if (order.status != OrderStatus.pending) {
+        throw const ApiException(
+          409,
+          'Hanya pesanan berstatus pending yang bisa diselesaikan.',
+          code: 'invalid_status',
+        );
+      }
+      if (order.pickupCode != code.trim().toUpperCase()) {
+        throw const ApiException(
+          422,
+          'Kode pick-up tidak cocok dengan pesanan ini.',
+          code: 'pickup_code_mismatch',
+        );
+      }
 
-        await db.update(db.orders).replace(
-              order.copyWith(status: OrderStatus.completed),
-            );
-        return ApiResponse.ok({
-          'order': await orderJsonById(db, orderId!, viewerRole: auth.role),
-        });
-      },
-    ),
+      await db
+          .update(db.orders)
+          .replace(order.copyWith(status: OrderStatus.completed));
+      return ApiResponse.ok({
+        'order': await orderJsonById(db, orderId!, viewerRole: auth.role),
+      });
+    }),
   );
 
   router.post(
@@ -155,8 +154,7 @@ Router orderRoutes({required AppDatabase db, required JwtService jwt}) {
       final auth = authenticatedUser(request);
       final orderId = int.tryParse(request.params['id'] ?? '');
 
-      final order =
-          orderId == null ? null : await _orderById(db, orderId);
+      final order = orderId == null ? null : await _orderById(db, orderId);
       if (order == null || !await mayView(db, auth, order)) {
         throw const ApiException(404, 'Pesanan tidak ditemukan.');
       }
@@ -184,9 +182,9 @@ Router orderRoutes({required AppDatabase db, required JwtService jwt}) {
             code: 'invalid_status',
           );
         }
-        await (db.update(db.surplusFoods)
-              ..where((t) => t.id.equals(order.foodId)))
-            .write(
+        await (db.update(
+          db.surplusFoods,
+        )..where((t) => t.id.equals(order.foodId))).write(
           SurplusFoodsCompanion.custom(
             quota: db.surplusFoods.quota + Variable<int>(order.quantity),
           ),
@@ -214,9 +212,9 @@ Future<Order> createOrder(
   required int quantity,
 }) {
   return db.transaction(() async {
-    final food = await (db.select(db.surplusFoods)
-          ..where((t) => t.id.equals(foodId)))
-        .getSingleOrNull();
+    final food = await (db.select(
+      db.surplusFoods,
+    )..where((t) => t.id.equals(foodId))).getSingleOrNull();
 
     if (food == null || !food.isActive) {
       throw const ApiException(404, 'Makanan tidak ditemukan.');
@@ -229,14 +227,15 @@ Future<Order> createOrder(
       );
     }
 
-    final reserved = await (db.update(db.surplusFoods)
-          ..where((t) => t.id.equals(foodId))
-          ..where((t) => t.quota.isBiggerOrEqualValue(quantity)))
-        .write(
-      SurplusFoodsCompanion.custom(
-        quota: db.surplusFoods.quota - Variable<int>(quantity),
-      ),
-    );
+    final reserved =
+        await (db.update(db.surplusFoods)
+              ..where((t) => t.id.equals(foodId))
+              ..where((t) => t.quota.isBiggerOrEqualValue(quantity)))
+            .write(
+              SurplusFoodsCompanion.custom(
+                quota: db.surplusFoods.quota - Variable<int>(quantity),
+              ),
+            );
 
     if (reserved == 0) {
       // Kalah balapan dengan request lain di antara SELECT dan UPDATE.
@@ -255,7 +254,9 @@ Future<Order> createOrder(
     while (true) {
       attempt++;
       try {
-        return await db.into(db.orders).insertReturning(
+        return await db
+            .into(db.orders)
+            .insertReturning(
               OrdersCompanion.insert(
                 buyerId: buyerId,
                 foodId: foodId,
@@ -280,16 +281,18 @@ Future<bool> _setStatus(
   required OrderStatus from,
   required OrderStatus to,
 }) async {
-  final changed = await (db.update(db.orders)
-        ..where((t) => t.id.equals(orderId))
-        ..where((t) => t.status.equalsValue(from)))
-      .write(OrdersCompanion(status: Value(to)));
+  final changed =
+      await (db.update(db.orders)
+            ..where((t) => t.id.equals(orderId))
+            ..where((t) => t.status.equalsValue(from)))
+          .write(OrdersCompanion(status: Value(to)));
   return changed > 0;
 }
 
 Future<Order?> _orderById(AppDatabase db, int id) {
-  return (db.select(db.orders)..where((t) => t.id.equals(id)))
-      .getSingleOrNull();
+  return (db.select(
+    db.orders,
+  )..where((t) => t.id.equals(id))).getSingleOrNull();
 }
 
 /// Pembeli hanya boleh melihat pesanannya sendiri; merchant hanya pesanan di
@@ -304,9 +307,9 @@ Future<bool> mayView(AppDatabase db, AuthUser auth, Order order) async {
     case UserRole.merchant:
       final merchant = await merchantOf(db, auth.id);
       if (merchant == null) return false;
-      final food = await (db.select(db.surplusFoods)
-            ..where((t) => t.id.equals(order.foodId)))
-          .getSingleOrNull();
+      final food = await (db.select(
+        db.surplusFoods,
+      )..where((t) => t.id.equals(order.foodId))).getSingleOrNull();
       return food != null && food.merchantId == merchant.id;
   }
 }
@@ -323,24 +326,25 @@ Future<Map<String, dynamic>> orderJsonById(
   final order = await _orderById(db, orderId);
   if (order == null) throw StateError('Order $orderId hilang setelah dibuat.');
 
-  final buyer = await (db.select(db.users)
-        ..where((t) => t.id.equals(order.buyerId)))
-      .getSingleOrNull();
+  final buyer = await (db.select(
+    db.users,
+  )..where((t) => t.id.equals(order.buyerId))).getSingleOrNull();
 
-  final food = await (db.select(db.surplusFoods)
-        ..where((t) => t.id.equals(order.foodId)))
-      .getSingleOrNull();
+  final food = await (db.select(
+    db.surplusFoods,
+  )..where((t) => t.id.equals(order.foodId))).getSingleOrNull();
 
   final merchant = food == null
       ? null
-      : await (db.select(db.merchants)
-            ..where((t) => t.id.equals(food.merchantId)))
-          .getSingleOrNull();
+      : await (db.select(
+          db.merchants,
+        )..where((t) => t.id.equals(food.merchantId))).getSingleOrNull();
 
   return orderJson(
     order,
     buyerName: buyer?.name ?? 'Pembeli',
     foodName: food?.name ?? 'Makanan surplus',
+    merchantId: merchant?.id,
     merchantName: merchant?.storeName ?? 'Mitra Food Rescue',
     includePickupCode:
         viewerRole == UserRole.buyer || viewerRole == UserRole.admin,

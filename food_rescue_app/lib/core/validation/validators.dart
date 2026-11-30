@@ -38,6 +38,27 @@ abstract class Validators {
     return null;
   }
 
+  /// Nomor telepon Indonesia. Opsional: kosong selalu lolos (admin tidak
+  /// perlu mengisi). Server tetap menormalisasi ke `+62...`.
+  static String? phone(String? value) {
+    final raw = value?.trim() ?? '';
+    if (raw.isEmpty) return null;
+
+    final cleaned = raw.replaceAll(RegExp(r'[\s\-().]'), '');
+    final digits = cleaned.startsWith('+62')
+        ? cleaned.substring(3)
+        : cleaned.startsWith('62')
+        ? cleaned.substring(2)
+        : cleaned.startsWith('0')
+        ? cleaned.substring(1)
+        : null;
+
+    if (digits == null || !RegExp(r'^8\d{8,11}$').hasMatch(digits)) {
+      return 'Nomor tidak valid. Contoh: 081234567890.';
+    }
+    return null;
+  }
+
   /// Bilangan bulat dalam rentang [min]..[max].
   static String? quantity(
     String? value, {

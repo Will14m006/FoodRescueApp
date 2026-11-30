@@ -8,7 +8,7 @@ import '../auth/password_hasher.dart';
 import '../db/database.dart';
 import '../middleware/api_response.dart';
 import '../middleware/pagination.dart';
-import 'auth_routes.dart' show normalizeEmail, isValidEmail;
+import 'auth_routes.dart' show isValidEmail, normalizeEmail, normalizePhone;
 import 'mappers.dart';
 import 'order_routes.dart';
 
@@ -56,6 +56,7 @@ Router adminRoutes({
         );
       }
       final name = requireString(body, 'name', maxLength: 120);
+      final phone = normalizePhone(body['phone']);
       final storeName = requireString(body, 'storeName', maxLength: 160);
 
       final existing = await (db.select(
@@ -80,6 +81,7 @@ Router adminRoutes({
                 email: email,
                 passwordHash: passwordHash,
                 name: name,
+                phone: Value(phone),
                 role: UserRole.merchant,
               ),
             );
@@ -316,9 +318,47 @@ Router adminRoutes({
   ///
   /// Semua dihitung di SQL (`COUNT`/`SUM`), bukan dengan menarik seluruh tabel
   /// ke memori — tetap murah saat data bertambah.
+  ///
+  /// `?merchantId=<id>` membatasi makanan & pesanan ke satu toko. Data akun
+  /// (`users`) tetap global karena akun bukan milik toko tertentu. Tanpa
+  /// parameter = ringkasan seluruh platform.
   router.get(
     '/admin/stats',
     adminOnly((Request request) async {
+      final merchantParam = request.url.queryParameters['merchantId']?.trim();
+      int? merchantId;
+      if (merchantParam != null && merchantParam.isNotEmpty) {
+        merchantId = int.tryParse(merchantParam);
+        if (merchantId == null) {
+          throw const ApiException(
+            422,
+            'Parameter "merchantId" harus angka.',
+            code: 'invalid_merchant',
+          );
+        }
+        final merchant = await (db.select(
+          db.merchants,
+        )..where((t) => t.id.equals(merchantId!))).getSingleOrNull();
+        if (merchant == null) {
+          throw const ApiException(404, 'Toko tidak ditemukan.');
+        }
+      }
+
+      // Filter yang dipakai bersama oleh query makanan & pesanan.
+      // Pesanan tidak menyimpan `merchantId`; toko-nya diturunkan dari
+      // makanan yang dipesan, jadi penyaringan pesanan lewat subquery id
+      // makanan milik toko tersebut.
+      final merchantIdChecked = merchantId;
+      final foodScope = merchantIdChecked == null
+          ? null
+          : db.surplusFoods.merchantId.equals(merchantIdChecked);
+      final orderScope = merchantIdChecked == null
+          ? null
+          : db.orders.foodId.isInQuery(
+              db.selectOnly(db.surplusFoods)
+                ..addColumns([db.surplusFoods.id])
+                ..where(db.surplusFoods.merchantId.equals(merchantIdChecked)),
+            );
       final totalUsers = await _count(db, db.users);
       final buyers = await _count(
         db,
@@ -345,30 +385,37 @@ Router adminRoutes({
       final activeFoods = await _count(
         db,
         db.surplusFoods,
-        where: db.surplusFoods.isActive.equals(true),
+        where: foodScope == null
+            ? db.surplusFoods.isActive.equals(true)
+            : foodScope & db.surplusFoods.isActive.equals(true),
       );
       final remainingQuota = await _sum(
         db,
         db.surplusFoods.quota,
         table: db.surplusFoods,
-        where: db.surplusFoods.isActive.equals(true),
+        where: foodScope == null
+            ? db.surplusFoods.isActive.equals(true)
+            : foodScope & db.surplusFoods.isActive.equals(true),
       );
 
-      final totalOrders = await _count(db, db.orders);
+      Expression<bool> scoped(Expression<bool> condition) =>
+          orderScope == null ? condition : orderScope & condition;
+
+      final totalOrders = await _count(db, db.orders, where: orderScope);
       final pendingOrders = await _count(
         db,
         db.orders,
-        where: db.orders.status.equalsValue(OrderStatus.pending),
+        where: scoped(db.orders.status.equalsValue(OrderStatus.pending)),
       );
       final completedOrders = await _count(
         db,
         db.orders,
-        where: db.orders.status.equalsValue(OrderStatus.completed),
+        where: scoped(db.orders.status.equalsValue(OrderStatus.completed)),
       );
       final cancelledOrders = await _count(
         db,
         db.orders,
-        where: db.orders.status.equalsValue(OrderStatus.cancelled),
+        where: scoped(db.orders.status.equalsValue(OrderStatus.cancelled)),
       );
 
       // Pesanan batal tidak dihitung sebagai pendapatan.
@@ -376,18 +423,20 @@ Router adminRoutes({
         db,
         db.orders.totalPrice,
         table: db.orders,
-        where: db.orders.status.equalsValue(OrderStatus.cancelled).not(),
+        where: scoped(
+          db.orders.status.equalsValue(OrderStatus.cancelled).not(),
+        ),
       );
 
       // Berapa porsi yang benar-benar terselamatkan (bukan dibatalkan).
-      final portionsSaved =
-          await (db.selectOnly(db.orders)
-                ..addColumns([db.orders.quantity.sum()])
-                ..where(
-                  db.orders.status.equalsValue(OrderStatus.cancelled).not(),
-                ))
-              .getSingle()
-              .then((row) => row.read(db.orders.quantity.sum()) ?? 0);
+      final portionsQuery = db.selectOnly(db.orders)
+        ..addColumns([db.orders.quantity.sum()])
+        ..where(
+          scoped(db.orders.status.equalsValue(OrderStatus.cancelled).not()),
+        );
+      final portionsSaved = await portionsQuery.getSingle().then(
+        (row) => row.read(db.orders.quantity.sum()) ?? 0,
+      );
 
       return ApiResponse.ok({
         'users': {
@@ -397,7 +446,7 @@ Router adminRoutes({
           'admin': admins,
           'suspended': suspended,
         },
-        'merchants': {'total': stores},
+        'merchants': {'total': stores, 'scope': merchantIdChecked},
         'foods': {'active': activeFoods, 'remainingQuota': remainingQuota},
         'orders': {
           'total': totalOrders,

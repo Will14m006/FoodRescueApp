@@ -263,6 +263,71 @@ void main() {
     });
   });
 
+  group('nomor telepon', () {
+    test('registrasi menyimpan nomor ternormalisasi', () async {
+      final response = await api.request(
+        'POST',
+        '/auth/register',
+        body: {
+          'name': 'Sari',
+          'email': 'sari@example.com',
+          'password': 'PasswordKuat123',
+          'phone': '0812-3456-7890',
+        },
+      );
+      expect(response.statusCode, 201);
+      expect((await api.json(response))['user']['phone'], '+6281234567890');
+    });
+
+    test('nomor tidak valid ditolak 422', () async {
+      final response = await api.request(
+        'POST',
+        '/auth/register',
+        body: {
+          'name': 'Sari',
+          'email': 'sari2@example.com',
+          'password': 'PasswordKuat123',
+          'phone': '12345',
+        },
+      );
+      expect(response.statusCode, 422);
+    });
+
+    test('PATCH /auth/me bisa mengosongkan nomor', () async {
+      await api.request(
+        'PATCH',
+        '/auth/me',
+        token: buyerToken,
+        body: {'phone': '+62 813 1111 2222'},
+      );
+      var me = await api.json(
+        await api.request('GET', '/auth/me', token: buyerToken),
+      );
+      expect(me['user']['phone'], '+6281311112222');
+
+      await api.request(
+        'PATCH',
+        '/auth/me',
+        token: buyerToken,
+        body: {'phone': ''},
+      );
+      me = await api.json(
+        await api.request('GET', '/auth/me', token: buyerToken),
+      );
+      expect(me['user']['phone'], isNull);
+    });
+
+    test('admin melihat nomor telepon di daftar user', () async {
+      final body = await api.json(
+        await api.request('GET', '/admin/users', token: adminToken),
+      );
+      final buyer = (body['users'] as List).cast<Map>().firstWhere(
+        (u) => u['id'] == buyerId,
+      );
+      expect(buyer.containsKey('phone'), isTrue);
+    });
+  });
+
   group('POST /admin/merchants', () {
     const body = {
       'name': 'Toko Baru',
@@ -340,6 +405,52 @@ void main() {
 
       expect((body['users'] as Map)['suspended'], 0);
       expect((body['orders'] as Map)['portionsSaved'], isA<int>());
+    });
+
+    test('tanpa merchantId = seluruh platform', () async {
+      final body = await api.json(
+        await api.request('GET', '/admin/stats', token: adminToken),
+      );
+      expect((body['merchants'] as Map)['scope'], isNull);
+    });
+
+    test('merchantId membatasi makanan & pesanan, akun tetap global', () async {
+      final (token, merchantId) = await fixture.merchant(
+        email: 'tokoscoped@example.com',
+        storeName: 'Warung Scoped',
+      );
+      await fixture.food(token, quota: 4);
+
+      final body = await api.json(
+        await api.request(
+          'GET',
+          '/admin/stats?merchantId=$merchantId',
+          token: adminToken,
+        ),
+      );
+
+      expect((body['merchants'] as Map)['scope'], merchantId);
+      expect((body['foods'] as Map)['active'], 1);
+      // Akun tidak dimiliki toko: tetap dihitung seluruh platform.
+      expect((body['users'] as Map)['total'], greaterThan(1));
+    });
+
+    test('merchantId tidak dikenal ditolak 404', () async {
+      final response = await api.request(
+        'GET',
+        '/admin/stats?merchantId=999999',
+        token: adminToken,
+      );
+      expect(response.statusCode, 404);
+    });
+
+    test('merchantId bukan angka ditolak 422', () async {
+      final response = await api.request(
+        'GET',
+        '/admin/stats?merchantId=abc',
+        token: adminToken,
+      );
+      expect(response.statusCode, 422);
     });
   });
 

@@ -8,6 +8,7 @@ import '../models/surplus_food_model.dart';
 import '../providers/auth_provider.dart';
 import '../providers/catalog_provider.dart';
 import '../routes/app_routes.dart';
+import '../widgets/app_dock.dart';
 import '../widgets/circle_icon_button.dart';
 import '../widgets/empty_state_view.dart';
 import '../widgets/error_state_view.dart';
@@ -63,6 +64,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
+      bottomNavigationBar: const RoleDock(active: DockTab.home),
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -99,7 +101,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                           child: _CategoryRow(
                             selected: category,
                             onSelect: (cat) =>
-                                ref.read(selectedCategoryProvider.notifier).state =
+                                ref
+                                        .read(selectedCategoryProvider.notifier)
+                                        .state =
                                     cat,
                           ),
                         ),
@@ -107,32 +111,40 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                           SliverFillRemaining(
                             hasScrollBody: false,
                             child: EmptyStateView(
-                              emoji: searchQuery.isEmpty &&
+                              emoji:
+                                  searchQuery.isEmpty &&
                                       category == FoodCategory.all
                                   ? '🍽️'
                                   : '🔍',
-                              title: searchQuery.isEmpty &&
+                              title:
+                                  searchQuery.isEmpty &&
                                       category == FoodCategory.all
                                   ? 'Belum Ada Makanan Tersedia'
                                   : 'Pencarian Tidak Ditemukan',
-                              message: searchQuery.isEmpty &&
+                              message:
+                                  searchQuery.isEmpty &&
                                       category == FoodCategory.all
                                   ? 'Semua makanan surplus hari ini sudah '
-                                      'terpesan. Coba lagi besok!'
+                                        'terpesan. Coba lagi besok!'
                                   : 'Tidak ada makanan yang cocok. Coba kata '
-                                      'kunci atau kategori lain.',
-                              actionLabel: searchQuery.isEmpty &&
+                                        'kunci atau kategori lain.',
+                              actionLabel:
+                                  searchQuery.isEmpty &&
                                       category == FoodCategory.all
                                   ? null
                                   : 'Reset Filter',
-                              onAction: searchQuery.isEmpty &&
+                              onAction:
+                                  searchQuery.isEmpty &&
                                       category == FoodCategory.all
                                   ? null
                                   : () {
                                       _clearSearch();
                                       ref
-                                          .read(selectedCategoryProvider.notifier)
-                                          .state = FoodCategory.all;
+                                          .read(
+                                            selectedCategoryProvider.notifier,
+                                          )
+                                          .state = FoodCategory
+                                          .all;
                                     },
                             ),
                           )
@@ -147,13 +159,13 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                             sliver: SliverGrid.builder(
                               gridDelegate:
                                   const SliverGridDelegateWithMaxCrossAxisExtent(
-                                maxCrossAxisExtent: 250,
-                                crossAxisSpacing: AppSpacing.md,
-                                mainAxisSpacing: AppSpacing.md,
-                                // Kartu tinggi & rapat seperti referensi:
-                                // lebih banyak konten per layar.
-                                childAspectRatio: 0.86,
-                              ),
+                                    maxCrossAxisExtent: 250,
+                                    crossAxisSpacing: AppSpacing.md,
+                                    mainAxisSpacing: AppSpacing.md,
+                                    // Kartu tinggi & rapat seperti referensi:
+                                    // lebih banyak konten per layar.
+                                    childAspectRatio: 0.86,
+                                  ),
                               itemCount: filtered.length,
                               itemBuilder: (context, index) {
                                 final food = filtered[index];
@@ -214,9 +226,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
     final keyword = query.toLowerCase();
     return result
-        .where((food) =>
-            food.name.toLowerCase().contains(keyword) ||
-            food.merchantName.toLowerCase().contains(keyword))
+        .where(
+          (food) =>
+              food.name.toLowerCase().contains(keyword) ||
+              food.merchantName.toLowerCase().contains(keyword),
+        )
         .toList();
   }
 }
@@ -527,8 +541,9 @@ class _CategoryRow extends StatelessWidget {
                       boxShadow: isSelected
                           ? [
                               BoxShadow(
-                                color: AppColors.primary
-                                    .withValues(alpha: 0.28),
+                                color: AppColors.primary.withValues(
+                                  alpha: 0.28,
+                                ),
                                 blurRadius: 10,
                                 offset: const Offset(0, 4),
                               ),
@@ -554,8 +569,9 @@ class _CategoryRow extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: AppTextStyles.caption.copyWith(
                         fontSize: 11,
-                        fontWeight:
-                            isSelected ? FontWeight.w800 : FontWeight.w500,
+                        fontWeight: isSelected
+                            ? FontWeight.w800
+                            : FontWeight.w500,
                         color: isSelected
                             ? AppColors.primaryDark
                             : AppColors.textSecondary,

@@ -10,21 +10,33 @@ class AuthUser {
   final UserRole role;
   final String token;
 
+  /// Nomor telepon ternormalisasi `+62...`, null = belum diisi. Opsional:
+  /// admin tidak perlu, pembeli & merchant memakainya untuk saling hubungi
+  /// saat pick-up.
+  final String? phone;
+
   const AuthUser({
     required this.id,
     required this.name,
     required this.email,
     required this.role,
     required this.token,
+    this.phone,
   });
 
-  AuthUser copyWith({String? name, String? email, String? token}) {
+  AuthUser copyWith({
+    String? name,
+    String? email,
+    String? token,
+    String? phone,
+  }) {
     return AuthUser(
       id: id,
       name: name ?? this.name,
       email: email ?? this.email,
       role: role,
       token: token ?? this.token,
+      phone: phone ?? this.phone,
     );
   }
 
@@ -51,6 +63,7 @@ class AuthUser {
       email: email,
       role: UserRole.fromName(json['role'] as String?),
       token: token,
+      phone: json['phone'] as String?,
     );
   }
 }
@@ -63,6 +76,7 @@ abstract class AuthRepository {
     required String email,
     required String password,
     UserRole role,
+    String? phone,
   });
 
   /// Pulihkan sesi dari token tersimpan. `null` = token sudah tidak berlaku.
@@ -75,11 +89,12 @@ abstract class AuthRepository {
     required String newPassword,
   });
 
-  /// Ubah nama & email sendiri.
+  /// Ubah nama, email, dan nomor telepon sendiri.
   Future<AuthUser> updateProfile({
     required String token,
     String? name,
     String? email,
+    String? phone,
   });
 }
 
@@ -111,6 +126,7 @@ class ApiAuthRepository implements AuthRepository {
     required String email,
     required String password,
     UserRole role = UserRole.buyer,
+    String? phone,
   }) async {
     final body = await api.request(
       method: 'POST',
@@ -120,6 +136,7 @@ class ApiAuthRepository implements AuthRepository {
         'email': email,
         'password': password,
         'role': role.name,
+        'phone': ?phone,
       },
     );
     return _withToken(body);
@@ -153,10 +170,7 @@ class ApiAuthRepository implements AuthRepository {
       method: 'POST',
       path: '/auth/change-password',
       token: token,
-      body: {
-        'currentPassword': currentPassword,
-        'newPassword': newPassword,
-      },
+      body: {'currentPassword': currentPassword, 'newPassword': newPassword},
     );
   }
 
@@ -165,6 +179,7 @@ class ApiAuthRepository implements AuthRepository {
     required String token,
     String? name,
     String? email,
+    String? phone,
   }) async {
     final body = await api.request(
       method: 'PATCH',
@@ -173,6 +188,7 @@ class ApiAuthRepository implements AuthRepository {
       body: {
         if (name != null) 'name': name.trim(),
         if (email != null) 'email': email.trim(),
+        'phone': ?phone,
       },
     );
     final user = body['user'];

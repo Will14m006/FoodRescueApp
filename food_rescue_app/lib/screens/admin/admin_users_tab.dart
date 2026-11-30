@@ -6,6 +6,7 @@ import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/ui/app_feedback.dart';
 import '../../core/utils/formatters.dart';
+import '../../core/validation/validators.dart';
 import '../../models/user_role.dart';
 import '../../providers/admin_provider.dart';
 import '../../repositories/admin_repository.dart';
@@ -308,6 +309,7 @@ class _UserDetailSheet extends ConsumerWidget {
           Text(user.email, style: AppTextStyles.body),
           const SizedBox(height: AppSpacing.md),
           _DetailRow(label: 'Peran', value: user.role.label),
+          _DetailRow(label: 'Telepon', value: user.phone ?? 'Belum diisi'),
           _DetailRow(
             label: 'Status',
             value: user.isActive ? 'Aktif' : 'Ditangguhkan',
@@ -453,6 +455,7 @@ class _CreateMerchantSheetState extends ConsumerState<_CreateMerchantSheet> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   final _storeName = TextEditingController();
+  final _phone = TextEditingController();
 
   bool _saving = false;
   String? _formError;
@@ -463,6 +466,7 @@ class _CreateMerchantSheetState extends ConsumerState<_CreateMerchantSheet> {
     _email.dispose();
     _password.dispose();
     _storeName.dispose();
+    _phone.dispose();
     super.dispose();
   }
 
@@ -481,6 +485,7 @@ class _CreateMerchantSheetState extends ConsumerState<_CreateMerchantSheet> {
         email: _email.text.trim(),
         password: _password.text,
         storeName: _storeName.text.trim(),
+        phone: _phone.text.trim(),
       );
       if (mounted) {
         Navigator.pop(context);
@@ -535,6 +540,12 @@ class _CreateMerchantSheetState extends ConsumerState<_CreateMerchantSheet> {
                   }
                   return null;
                 },
+              ),
+              _field(
+                controller: _phone,
+                label: 'Nomor telepon (opsional)',
+                keyboardType: TextInputType.phone,
+                validator: Validators.phone,
               ),
               _field(
                 controller: _password,

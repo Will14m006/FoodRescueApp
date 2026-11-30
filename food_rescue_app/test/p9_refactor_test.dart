@@ -35,8 +35,8 @@ const _user = AuthUser(
 );
 
 ApiProfileRepository _repo(MockClient client) => ApiProfileRepository(
-      api: ApiClient(client: client, baseUrl: 'http://test.local'),
-    );
+  api: ApiClient(client: client, baseUrl: 'http://test.local'),
+);
 
 void main() {
   group('Validators — aturan input', () {
@@ -47,8 +47,10 @@ void main() {
     });
 
     test('minLength: di bawah batas ditolak, pas batas diterima', () {
-      expect(Validators.minLength('abc', label: 'Password', min: 6),
-          'Password minimal 6 karakter.');
+      expect(
+        Validators.minLength('abc', label: 'Password', min: 6),
+        'Password minimal 6 karakter.',
+      );
       expect(Validators.minLength('abcdef', label: 'Password', min: 6), isNull);
     });
 
@@ -59,12 +61,31 @@ void main() {
     });
 
     test('quantity: bukan angka / di luar rentang ditolak', () {
-      expect(Validators.quantity('abc', min: 1, max: 4),
-          'Jumlah harus berupa angka.');
+      expect(
+        Validators.quantity('abc', min: 1, max: 4),
+        'Jumlah harus berupa angka.',
+      );
       expect(Validators.quantity('0', min: 1, max: 4), 'Minimal 1.');
-      expect(Validators.quantity('9', min: 1, max: 4),
-          'Melebihi batas maksimal (4).');
+      expect(
+        Validators.quantity('9', min: 1, max: 4),
+        'Melebihi batas maksimal (4).',
+      );
       expect(Validators.quantity('2', min: 1, max: 4), isNull);
+    });
+
+    test('phone: kosong lolos, format Indonesia divalidasi', () {
+      // Opsional: kosong selalu lolos.
+      expect(Validators.phone(null), isNull);
+      expect(Validators.phone(''), isNull);
+      expect(Validators.phone('   '), isNull);
+
+      expect(Validators.phone('081234567890'), isNull);
+      expect(Validators.phone('+62 812-3456-7890'), isNull);
+      expect(Validators.phone('6281234567890'), isNull);
+
+      expect(Validators.phone('12345'), isNotNull);
+      expect(Validators.phone('0812'), isNotNull);
+      expect(Validators.phone('abc'), isNotNull);
     });
   });
 
@@ -76,82 +97,97 @@ void main() {
     });
 
     test('dateTime selalu 2 digit jam & menit', () {
-      expect(Formatters.dateTime(DateTime(2026, 5, 7, 9, 5)),
-          '7/5/2026 • 09:05 WIB');
+      expect(
+        Formatters.dateTime(DateTime(2026, 5, 7, 9, 5)),
+        '7/5/2026 • 09:05 WIB',
+      );
     });
   });
 
   group('ApiProfileRepository — PATCH /auth/me', () {
-    test('sukses: hanya nama & email dikirim, token lama dipertahankan',
-        () async {
-      late http.Request sent;
+    test(
+      'sukses: hanya nama & email dikirim, token lama dipertahankan',
+      () async {
+        late http.Request sent;
 
-      final repo = _repo(MockClient((request) async {
-        sent = request;
-        return http.Response(
-          jsonEncode({
-            'user': {
-              'id': 1,
-              'name': 'Budi Santoso',
-              'email': 'budi@test.com',
-              'role': 'buyer',
-            },
+        final repo = _repo(
+          MockClient((request) async {
+            sent = request;
+            return http.Response(
+              jsonEncode({
+                'user': {
+                  'id': 1,
+                  'name': 'Budi Santoso',
+                  'email': 'budi@test.com',
+                  'role': 'buyer',
+                },
+              }),
+              200,
+              headers: {'content-type': 'application/json'},
+            );
           }),
-          200,
-          headers: {'content-type': 'application/json'},
         );
-      }));
 
-      final updated = await repo.updateProfile(
-        current: _user,
-        name: 'Budi Santoso',
-        email: 'budi@test.com',
-      );
-
-      expect(sent.method, 'PATCH');
-      expect(sent.url.path, '/auth/me');
-      expect(sent.headers['Authorization'], 'Bearer token-lama');
-      expect(jsonDecode(sent.body), {
-        'name': 'Budi Santoso',
-        'email': 'budi@test.com',
-      });
-
-      expect(updated.name, 'Budi Santoso');
-      expect(updated.email, 'budi@test.com');
-      expect(updated.token, 'token-lama');
-      expect(updated.id, 1);
-      // Role tidak bisa diubah lewat endpoint ini.
-      expect(updated.role, UserRole.buyer);
-    });
-
-    test('email sudah dipakai (409) -> ApiException dengan pesan server',
-        () async {
-      final repo = _repo(MockClient((_) async => http.Response(
-            jsonEncode({
-              'error': {'code': 'email_taken', 'message': 'Email sudah dipakai.'}
-            }),
-            409,
-            headers: {'content-type': 'application/json'},
-          )));
-
-      await expectLater(
-        repo.updateProfile(
+        final updated = await repo.updateProfile(
           current: _user,
-          name: 'Budi',
-          email: 'dipakai@test.com',
-        ),
-        throwsA(isA<ApiException>().having(
-          (e) => e.message,
-          'message',
-          'Email sudah dipakai.',
-        )),
-      );
-    });
+          name: 'Budi Santoso',
+          email: 'budi@test.com',
+        );
+
+        expect(sent.method, 'PATCH');
+        expect(sent.url.path, '/auth/me');
+        expect(sent.headers['Authorization'], 'Bearer token-lama');
+        expect(jsonDecode(sent.body), {
+          'name': 'Budi Santoso',
+          'email': 'budi@test.com',
+        });
+
+        expect(updated.name, 'Budi Santoso');
+        expect(updated.email, 'budi@test.com');
+        expect(updated.token, 'token-lama');
+        expect(updated.id, 1);
+        // Role tidak bisa diubah lewat endpoint ini.
+        expect(updated.role, UserRole.buyer);
+      },
+    );
+
+    test(
+      'email sudah dipakai (409) -> ApiException dengan pesan server',
+      () async {
+        final repo = _repo(
+          MockClient(
+            (_) async => http.Response(
+              jsonEncode({
+                'error': {
+                  'code': 'email_taken',
+                  'message': 'Email sudah dipakai.',
+                },
+              }),
+              409,
+              headers: {'content-type': 'application/json'},
+            ),
+          ),
+        );
+
+        await expectLater(
+          repo.updateProfile(
+            current: _user,
+            name: 'Budi',
+            email: 'dipakai@test.com',
+          ),
+          throwsA(
+            isA<ApiException>().having(
+              (e) => e.message,
+              'message',
+              'Email sudah dipakai.',
+            ),
+          ),
+        );
+      },
+    );
 
     test('HTTP 500 -> ApiException', () async {
-      final repo = _repo(
-        MockClient((_) async => http.Response('boom', 500)),
-      );
+      final repo = _repo(MockClient((_) async => http.Response('boom', 500)));
 
       await expectLater(
         repo.updateProfile(
@@ -229,12 +265,14 @@ void main() {
   });
 
   group('ProfileFormScreen — input & status UI', () {
-    testWidgets('field terisi data sesi, validasi jalan sebelum kirim',
-        (tester) async {
+    testWidgets('field terisi data sesi, validasi jalan sebelum kirim', (
+      tester,
+    ) async {
       final container = ProviderContainer(
         overrides: [
-          sessionStoreProvider
-              .overrideWithValue(await useInMemorySession(user: _user)),
+          sessionStoreProvider.overrideWithValue(
+            await useInMemorySession(user: _user),
+          ),
           profileRepositoryProvider.overrideWithValue(_FakeProfileRepo()),
         ],
       );
@@ -254,10 +292,11 @@ void main() {
           .controller
           .text;
 
-      // Hanya dua field: nama dan email.
-      expect(find.byType(EditableText), findsNWidgets(2));
+      // Tiga field: nama, email, nomor telepon (opsional).
+      expect(find.byType(EditableText), findsNWidgets(3));
       expect(textAt(0), 'William She');
       expect(textAt(1), 'william@test.com');
+      expect(textAt(2), '');
 
       // Kosongkan email -> validasi menolak, tidak ada request.
       await tester.enterText(find.byType(TextFormField).at(1), '');
@@ -270,8 +309,9 @@ void main() {
     testWidgets('simpan berhasil: sesi diperbarui', (tester) async {
       final container = ProviderContainer(
         overrides: [
-          sessionStoreProvider
-              .overrideWithValue(await useInMemorySession(user: _user)),
+          sessionStoreProvider.overrideWithValue(
+            await useInMemorySession(user: _user),
+          ),
           profileRepositoryProvider.overrideWithValue(_FakeProfileRepo()),
         ],
       );
@@ -316,6 +356,7 @@ class _FakeProfileRepo implements ProfileRepository {
     required AuthUser current,
     required String name,
     required String email,
+    String? phone,
   }) async {
     return AuthUser(
       id: current.id,
@@ -323,7 +364,7 @@ class _FakeProfileRepo implements ProfileRepository {
       email: email,
       role: current.role,
       token: current.token,
+      phone: phone ?? current.phone,
     );
   }
 }
-

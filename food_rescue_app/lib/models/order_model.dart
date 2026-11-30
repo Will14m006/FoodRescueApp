@@ -62,6 +62,10 @@ class Order {
   final int foodId;
   final String surplusFoodName;
   final String merchantName;
+
+  /// Id toko. Dipakai admin untuk mengelompokkan pesanan per toko; 0 = tidak
+  /// diketahui (cache dari versi lama).
+  final int merchantId;
   final int quantity;
   final int totalPrice;
   final OrderStatus status;
@@ -83,6 +87,7 @@ class Order {
     this.buyerId = 0,
     this.foodId = 0,
     this.merchantName = 'Mitra Food Rescue',
+    this.merchantId = 0,
     this.proofPhoto,
     this.pickupCode,
   });
@@ -101,6 +106,7 @@ class Order {
       foodId: foodId,
       surplusFoodName: surplusFoodName ?? this.surplusFoodName,
       merchantName: merchantName,
+      merchantId: merchantId,
       quantity: quantity,
       totalPrice: totalPrice,
       status: status ?? this.status,
@@ -140,14 +146,13 @@ class Order {
           ? json['buyerName'] as String
           : 'Pembeli',
       foodId: json['foodId'] as int? ?? 0,
-      surplusFoodName:
-          (json['foodName'] as String?)?.trim().isNotEmpty == true
-              ? json['foodName'] as String
-              : 'Makanan surplus',
-      merchantName:
-          (json['merchantName'] as String?)?.trim().isNotEmpty == true
-              ? json['merchantName'] as String
-              : 'Mitra Food Rescue',
+      surplusFoodName: (json['foodName'] as String?)?.trim().isNotEmpty == true
+          ? json['foodName'] as String
+          : 'Makanan surplus',
+      merchantName: (json['merchantName'] as String?)?.trim().isNotEmpty == true
+          ? json['merchantName'] as String
+          : 'Mitra Food Rescue',
+      merchantId: json['merchantId'] as int? ?? 0,
       quantity: quantity,
       totalPrice: totalPrice,
       status: OrderStatusX.fromJsonValue(json['status'] as String?),
@@ -157,19 +162,20 @@ class Order {
 
   /// Serialisasi untuk cache lokal di perangkat.
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'pickupCode': pickupCode,
-        'buyerId': buyerId,
-        'buyerName': buyerName,
-        'foodId': foodId,
-        'surplusFoodName': surplusFoodName,
-        'merchantName': merchantName,
-        'quantity': quantity,
-        'totalPrice': totalPrice,
-        'status': status.jsonValue,
-        'createdAt': createdAt.toIso8601String(),
-        if (proofPhoto != null) 'proofPhoto': proofPhoto,
-      };
+    'id': id,
+    'pickupCode': pickupCode,
+    'buyerId': buyerId,
+    'buyerName': buyerName,
+    'foodId': foodId,
+    'surplusFoodName': surplusFoodName,
+    'merchantName': merchantName,
+    'merchantId': merchantId,
+    'quantity': quantity,
+    'totalPrice': totalPrice,
+    'status': status.jsonValue,
+    'createdAt': createdAt.toIso8601String(),
+    if (proofPhoto != null) 'proofPhoto': proofPhoto,
+  };
 
   factory Order.fromCacheJson(Map<String, dynamic> json) =>
       Order.fromJson(json);
@@ -184,6 +190,7 @@ class Order {
         other.foodId == foodId &&
         other.surplusFoodName == surplusFoodName &&
         other.merchantName == merchantName &&
+        other.merchantId == merchantId &&
         other.quantity == quantity &&
         other.totalPrice == totalPrice &&
         other.status == status &&
@@ -193,17 +200,18 @@ class Order {
 
   @override
   int get hashCode => Object.hash(
-        id,
-        pickupCode,
-        buyerId,
-        buyerName,
-        foodId,
-        surplusFoodName,
-        merchantName,
-        quantity,
-        totalPrice,
-        status,
-        createdAt,
-        proofPhoto,
-      );
+    id,
+    pickupCode,
+    buyerId,
+    buyerName,
+    foodId,
+    surplusFoodName,
+    merchantName,
+    merchantId,
+    quantity,
+    totalPrice,
+    status,
+    createdAt,
+    proofPhoto,
+  );
 }

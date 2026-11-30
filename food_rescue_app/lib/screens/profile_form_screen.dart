@@ -30,6 +30,7 @@ class _ProfileFormScreenState extends ConsumerState<ProfileFormScreen> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _name;
   late final TextEditingController _email;
+  late final TextEditingController _phone;
 
   @override
   void initState() {
@@ -37,12 +38,14 @@ class _ProfileFormScreenState extends ConsumerState<ProfileFormScreen> {
     final user = ref.read(currentUserProvider);
     _name = TextEditingController(text: user?.name ?? '');
     _email = TextEditingController(text: user?.email ?? '');
+    _phone = TextEditingController(text: user?.phone ?? '');
   }
 
   @override
   void dispose() {
     _name.dispose();
     _email.dispose();
+    _phone.dispose();
     super.dispose();
   }
 
@@ -53,10 +56,13 @@ class _ProfileFormScreenState extends ConsumerState<ProfileFormScreen> {
     final current = ref.read(currentUserProvider);
     if (current == null) return;
 
-    await ref.read(profileUpdateProvider.notifier).save(
+    await ref
+        .read(profileUpdateProvider.notifier)
+        .save(
           current: current,
           name: _name.text,
           email: _email.text,
+          phone: _phone.text.trim(),
         );
   }
 
@@ -97,7 +103,9 @@ class _ProfileFormScreenState extends ConsumerState<ProfileFormScreen> {
                   end: Alignment.bottomRight,
                   colors: [AppColors.gradientStart, AppColors.gradientEnd],
                 ),
-                borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
+                borderRadius: BorderRadius.vertical(
+                  bottom: Radius.circular(24),
+                ),
               ),
               child: Row(
                 children: [
@@ -109,8 +117,9 @@ class _ProfileFormScreenState extends ConsumerState<ProfileFormScreen> {
                   const SizedBox(width: AppSpacing.md),
                   Text(
                     'Edit Profil',
-                    style: AppTextStyles.headline
-                        .copyWith(color: AppColors.textOnPrimary),
+                    style: AppTextStyles.headline.copyWith(
+                      color: AppColors.textOnPrimary,
+                    ),
                   ),
                 ],
               ),
@@ -147,6 +156,20 @@ class _ProfileFormScreenState extends ConsumerState<ProfileFormScreen> {
                           keyboardType: TextInputType.emailAddress,
                           textInputAction: TextInputAction.done,
                           validator: Validators.email,
+                        ),
+                        AppTextField(
+                          label: 'Nomor Telepon (opsional)',
+                          hint: '081234567890',
+                          controller: _phone,
+                          keyboardType: TextInputType.phone,
+                          textInputAction: TextInputAction.done,
+                          validator: Validators.phone,
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        Text(
+                          'Nomor telepon dipakai merchant/pembeli untuk '
+                          'menghubungi saat pengambilan. Boleh dikosongkan.',
+                          style: AppTextStyles.caption,
                         ),
                         const SizedBox(height: AppSpacing.md),
                         Text(

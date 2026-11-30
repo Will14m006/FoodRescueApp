@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'dart:convert';
@@ -12,6 +12,7 @@ import '../models/order_model.dart';
 import '../models/user_role.dart';
 import '../providers/auth_provider.dart';
 import '../providers/orders_provider.dart';
+import '../widgets/app_dock.dart';
 import '../widgets/circle_icon_button.dart';
 import '../widgets/empty_state_view.dart';
 import '../widgets/order_card.dart';
@@ -36,7 +37,9 @@ class OrderStatusScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppColors.background,
+      bottomNavigationBar: const RoleDock(active: DockTab.orders),
       body: SafeArea(
+        bottom: false,
         child: Column(
           children: [
             const _StatusHeader(),
@@ -44,7 +47,8 @@ class OrderStatusScreen extends ConsumerWidget {
               child: ResponsiveBody(
                 maxWidth: 720,
                 child: ordersAsync.when(
-                  loading: () => const Center(child: CircularProgressIndicator()),
+                  loading: () =>
+                      const Center(child: CircularProgressIndicator()),
                   error: (error, stack) => EmptyStateView(
                     emoji: '❌',
                     title: 'Gagal Memuat',
@@ -82,8 +86,8 @@ class OrderStatusScreen extends ConsumerWidget {
                           actions: !isActive
                               ? null
                               : role == UserRole.buyer
-                                  ? _BuyerActions(order: order)
-                                  : _StaffActions(order: order),
+                              ? _BuyerActions(order: order)
+                              : _StaffActions(order: order),
                         );
                       },
                     );
@@ -130,7 +134,9 @@ class _StatusHeader extends StatelessWidget {
           const SizedBox(height: AppSpacing.lg),
           Text(
             'Status Pesanan',
-            style: AppTextStyles.headline.copyWith(color: AppColors.textOnPrimary),
+            style: AppTextStyles.headline.copyWith(
+              color: AppColors.textOnPrimary,
+            ),
           ),
           const SizedBox(height: AppSpacing.xs + 2),
           Text(
@@ -283,8 +289,7 @@ Future<void> _verifyCode(
           child: const Text('Batal'),
         ),
         ElevatedButton(
-          onPressed: () =>
-              Navigator.pop(dialogContext, controller.text.trim()),
+          onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
           child: const Text('Selesai'),
         ),
       ],
@@ -294,10 +299,9 @@ Future<void> _verifyCode(
   if (code == null || code.isEmpty || !context.mounted) return;
 
   try {
-    await ref.read(ordersProvider.notifier).complete(
-          orderId: order.id,
-          pickupCode: code,
-        );
+    await ref
+        .read(ordersProvider.notifier)
+        .complete(orderId: order.id, pickupCode: code);
     if (context.mounted) AppFeedback.success(context, 'Pesanan selesai.');
   } on Exception catch (e) {
     if (context.mounted) AppFeedback.error(context, '$e');

@@ -6,6 +6,7 @@ import '../core/theme/app_spacing.dart';
 import '../core/theme/app_text_styles.dart';
 import '../providers/orders_provider.dart';
 import '../routes/app_routes.dart';
+import '../widgets/app_dock.dart';
 import '../widgets/circle_icon_button.dart';
 import '../widgets/empty_state_view.dart';
 import '../widgets/order_card.dart';
@@ -24,7 +25,9 @@ class OrdersScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppColors.background,
+      bottomNavigationBar: const RoleDock(active: DockTab.history),
       body: SafeArea(
+        bottom: false,
         child: Column(
           children: [
             const _HistoryHeader(),
@@ -32,7 +35,8 @@ class OrdersScreen extends ConsumerWidget {
               child: ResponsiveBody(
                 maxWidth: 720,
                 child: ordersAsync.when(
-                  loading: () => const Center(child: CircularProgressIndicator()),
+                  loading: () =>
+                      const Center(child: CircularProgressIndicator()),
                   error: (error, stack) => EmptyStateView(
                     emoji: '❌',
                     title: 'Gagal Memuat',
@@ -45,13 +49,10 @@ class OrdersScreen extends ConsumerWidget {
                       return EmptyStateView(
                         emoji: '🧾',
                         title: 'Belum Ada Riwayat',
-                        message:
-                            'Riwayat pesanan kamu akan muncul di sini dan tersimpan permanen di perangkat.',
+                        message: 'Riwayat pesanan kamu akan muncul di sini dan tersimpan permanen di perangkat.',
                         actionLabel: 'Lihat Status Pesanan',
-                        onAction: () => Navigator.pushNamed(
-                          context,
-                          AppRoutes.orderStatus,
-                        ),
+                        onAction: () =>
+                            Navigator.pushNamed(context, AppRoutes.orderStatus),
                       );
                     }
 
@@ -112,7 +113,9 @@ class _HistoryHeader extends StatelessWidget {
           const SizedBox(height: AppSpacing.lg),
           Text(
             'Riwayat Pesanan',
-            style: AppTextStyles.headline.copyWith(color: AppColors.textOnPrimary),
+            style: AppTextStyles.headline.copyWith(
+              color: AppColors.textOnPrimary,
+            ),
           ),
           const SizedBox(height: AppSpacing.xs + 2),
           Text(

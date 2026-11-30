@@ -10,12 +10,65 @@ final adminRepositoryProvider = Provider<AdminRepository>((ref) {
   return ApiAdminRepository(api: ref.watch(apiClientProvider));
 });
 
+/// Toko yang dipilih di filter dashboard. `null` = semua toko.
+final adminScopeProvider = StateProvider<int?>((ref) => null);
+
 final adminStatsProvider = FutureProvider<AdminStats>((ref) async {
   final user = ref.watch(currentUserProvider);
   if (user == null || user.role != UserRole.admin) {
     throw StateError('Hanya admin yang bisa melihat statistik.');
   }
-  return ref.read(adminRepositoryProvider).stats(token: user.token);
+  return ref
+      .read(adminRepositoryProvider)
+      .stats(token: user.token, merchantId: ref.watch(adminScopeProvider));
+});
+
+/// Daftar toko untuk filter dashboard: daftar toko diambil dari katalog
+/// (semua toko yang punya makanan), lalu pesanan dijumlahkan per toko.
+///
+/// Dua request yang sudah ada, tanpa endpoint baru. Toko tanpa pesanan tetap
+/// muncul dengan angka 0, jadi tetap bisa dipilih.
+final adminStoresProvider = FutureProvider<List<AdminStoreSummary>>((
+  ref,
+) async {
+  final foods = await ref.watch(adminFoodsProvider.future);
+  final orders = await ref.watch(adminOrdersProvider.future);
+
+  final grouped = <int, AdminStoreSummary>{};
+  for (final food in foods) {
+    grouped[food.merchantId] = AdminStoreSummary(
+      storeName: food.merchantName,
+      merchantId: food.merchantId,
+      orders: 0,
+      revenue: 0,
+      pending: 0,
+    );
+  }
+
+  for (final order in orders) {
+    final current =
+        grouped[order.merchantId] ??
+        AdminStoreSummary(
+          storeName: order.merchantName,
+          merchantId: order.merchantId,
+          orders: 0,
+          revenue: 0,
+          pending: 0,
+        );
+    grouped[order.merchantId] = current.copyWith(
+      orders: current.orders + 1,
+      revenue:
+          current.revenue +
+          (order.status == OrderStatus.cancelled ? 0 : order.totalPrice),
+      pending: current.pending + (order.status == OrderStatus.pending ? 1 : 0),
+    );
+  }
+
+  final list = grouped.values.toList()
+    ..sort(
+      (a, b) => a.storeName.toLowerCase().compareTo(b.storeName.toLowerCase()),
+    );
+  return list;
 });
 
 /// Tab aktif di Pengguna: 0 = pembeli, 1 = merchant, 2 = semua.
@@ -102,6 +155,7 @@ Future<AdminUser> createMerchant(
   required String email,
   required String password,
   required String storeName,
+  String? phone,
 }) async {
   final user = ref.read(currentUserProvider);
   if (user == null || user.role != UserRole.admin) {
@@ -116,6 +170,7 @@ Future<AdminUser> createMerchant(
         email: email,
         password: password,
         storeName: storeName,
+        phone: phone,
       );
   ref.invalidate(adminUsersProvider);
   ref.invalidate(adminStatsProvider);

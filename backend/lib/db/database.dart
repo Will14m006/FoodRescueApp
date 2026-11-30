@@ -30,6 +30,12 @@ class Users extends Table {
   /// lamanya ditolak saat `/auth/me` dipanggil. Barisnya **tidak** dihapus:
   /// pesanan lama harus tetap menunjuk ke pembeli yang sah.
   BoolColumn get isActive => boolean().withDefault(const Constant(true))();
+
+  /// Nomor telepon kontak (opsional). Admin tidak wajib mengisi; yang butuh
+  /// justru pembeli (dihubungi merchant saat pick-up) dan merchant (dihubungi
+  /// pembeli saat barang bermasalah). Disimpan dalam bentuk ternormalisasi
+  /// `+62...` supaya tombol "Telepon"/"WhatsApp" bisa dipakai langsung.
+  TextColumn get phone => text().withLength(min: 6, max: 20).nullable()();
 }
 
 class Merchants extends Table {
@@ -40,8 +46,8 @@ class Merchants extends Table {
 
   @override
   List<Set<Column>> get uniqueKeys => [
-        {ownerId},
-      ];
+    {ownerId},
+  ];
 }
 
 class SurplusFoods extends Table {
@@ -105,29 +111,34 @@ class AppDatabase extends _$AppDatabase {
   static bool logStatements = false;
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
-        onCreate: (m) async {
-          await m.createAll();
-        },
-        onUpgrade: (m, from, to) async {
-          // v2: kolom `isActive` untuk penangguhan akun oleh admin. Baris lama
-          // otomatis aktif, jadi tidak ada user yang tiba-tiba terkunci.
-          if (from < 2) {
-            await m.addColumn(users, users.isActive);
-          }
-          // v3: foto menu unggahan merchant. Null = gambar bawaan, jadi
-          // makanan lama tetap tampil tanpa perlu diisi ulang.
-          if (from < 3) {
-            await m.addColumn(surplusFoods, surplusFoods.imageFile);
-          }
-        },
-        beforeOpen: (details) async {
-          // Diulang di sini karena koneksi hasil createInBackground bisa
-          // membuat handle baru; memastikan FK tetap menyala.
-          await customStatement('PRAGMA foreign_keys = ON;');
-        },
-      );
+    onCreate: (m) async {
+      await m.createAll();
+    },
+    onUpgrade: (m, from, to) async {
+      // v2: kolom `isActive` untuk penangguhan akun oleh admin. Baris lama
+      // otomatis aktif, jadi tidak ada user yang tiba-tiba terkunci.
+      if (from < 2) {
+        await m.addColumn(users, users.isActive);
+      }
+      // v3: foto menu unggahan merchant. Null = gambar bawaan, jadi
+      // makanan lama tetap tampil tanpa perlu diisi ulang.
+      if (from < 3) {
+        await m.addColumn(surplusFoods, surplusFoods.imageFile);
+      }
+      // v4: nomor telepon opsional. Null = belum diisi, jadi akun lama
+      // tidak perlu dilengkapi dan aplikasi tetap berjalan.
+      if (from < 4) {
+        await m.addColumn(users, users.phone);
+      }
+    },
+    beforeOpen: (details) async {
+      // Diulang di sini karena koneksi hasil createInBackground bisa
+      // membuat handle baru; memastikan FK tetap menyala.
+      await customStatement('PRAGMA foreign_keys = ON;');
+    },
+  );
 }

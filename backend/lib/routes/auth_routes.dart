@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:shelf/shelf.dart';
 import 'package:shelf_router/shelf_router.dart';
 
@@ -49,9 +50,9 @@ Router authRoutes({
     // admin hanya lewat seed.
     final role = _selfServiceRole(body['role']);
 
-    final existing = await (db.select(db.users)
-          ..where((t) => t.email.equals(email)))
-        .getSingleOrNull();
+    final existing = await (db.select(
+      db.users,
+    )..where((t) => t.email.equals(email))).getSingleOrNull();
     if (existing != null) {
       throw const ApiException(
         409,
@@ -62,20 +63,23 @@ Router authRoutes({
 
     final User user;
     try {
-      user = await db.into(db.users).insertReturning(
+      user = await db
+          .into(db.users)
+          .insertReturning(
             UsersCompanion.insert(
               email: email,
               passwordHash: hasher.hash(password),
               name: name,
+              phone: Value(normalizePhone(body['phone'])),
               role: role,
             ),
           );
     } catch (_) {
       // Dua request paralel bisa lolos pengecekan di atas; UNIQUE index di
       // kolom email yang menjadi penentu akhir.
-      final raced = await (db.select(db.users)
-            ..where((t) => t.email.equals(email)))
-          .getSingleOrNull();
+      final raced = await (db.select(
+        db.users,
+      )..where((t) => t.email.equals(email))).getSingleOrNull();
       if (raced != null) {
         throw const ApiException(
           409,
@@ -109,14 +113,17 @@ Router authRoutes({
       );
     }
 
-    final user = await (db.select(db.users)
-          ..where((t) => t.email.equals(email)))
-        .getSingleOrNull();
+    final user = await (db.select(
+      db.users,
+    )..where((t) => t.email.equals(email))).getSingleOrNull();
 
     // Selalu jalankan bcrypt, termasuk saat email tidak ada. Kalau tidak,
     // respons "email tidak ditemukan" jauh lebih cepat dan email terdaftar
     // bisa dienumerasi lewat waktu respons.
-    final matches = hasher.verify(password, user?.passwordHash ?? hasher.dummyHash);
+    final matches = hasher.verify(
+      password,
+      user?.passwordHash ?? hasher.dummyHash,
+    );
 
     if (user == null || !matches) {
       throttle.recordFailure(throttleKey);
@@ -151,9 +158,9 @@ Router authRoutes({
   // Cukup login — dipakai aplikasi untuk memulihkan sesi saat dibuka ulang.
   final meHandler = authGuard(jwt)((Request request) async {
     final auth = authenticatedUser(request);
-    final user =
-        await (db.select(db.users)..where((t) => t.id.equals(auth.id)))
-            .getSingleOrNull();
+    final user = await (db.select(
+      db.users,
+    )..where((t) => t.id.equals(auth.id))).getSingleOrNull();
 
     // Token sah tapi user sudah dihapus: perlakukan sebagai sesi tidak sah.
     if (user == null) {
@@ -199,9 +206,9 @@ Router authRoutes({
         );
       }
 
-      final user = await (db.select(db.users)
-            ..where((t) => t.id.equals(auth.id)))
-          .getSingleOrNull();
+      final user = await (db.select(
+        db.users,
+      )..where((t) => t.id.equals(auth.id))).getSingleOrNull();
       if (user == null) {
         throw const ApiException(
           401,
@@ -226,9 +233,9 @@ Router authRoutes({
           );
         }
         if (email != user.email) {
-          final taken = await (db.select(db.users)
-                ..where((t) => t.email.equals(email)))
-              .getSingleOrNull();
+          final taken = await (db.select(
+            db.users,
+          )..where((t) => t.email.equals(email))).getSingleOrNull();
           if (taken != null) {
             throw const ApiException(
               409,
@@ -239,7 +246,16 @@ Router authRoutes({
         }
       }
 
-      final updated = user.copyWith(name: name, email: email);
+      var phone = user.phone;
+      if (body.containsKey('phone')) {
+        phone = normalizePhone(body['phone']);
+      }
+
+      final updated = user.copyWith(
+        name: name,
+        email: email,
+        phone: Value(phone),
+      );
       await db.update(db.users).replace(updated);
 
       return ApiResponse.ok({'user': publicUser(updated)});
@@ -268,9 +284,9 @@ Router authRoutes({
         );
       }
 
-      final user = await (db.select(db.users)
-            ..where((t) => t.id.equals(auth.id)))
-          .getSingleOrNull();
+      final user = await (db.select(
+        db.users,
+      )..where((t) => t.id.equals(auth.id))).getSingleOrNull();
       if (user == null) {
         throw const ApiException(
           401,
@@ -296,12 +312,13 @@ Router authRoutes({
         );
       }
 
-      await db.update(db.users).replace(
-            user.copyWith(passwordHash: hasher.hash(newPassword)),
-          );
+      await db
+          .update(db.users)
+          .replace(user.copyWith(passwordHash: hasher.hash(newPassword)));
 
       return ApiResponse.ok({
-        'message': 'Password berhasil diubah. Gunakan password baru saat '
+        'message':
+            'Password berhasil diubah. Gunakan password baru saat '
             'login berikutnya.',
       });
     }),
@@ -327,25 +344,72 @@ bool isValidEmail(String email) {
       !domain.endsWith('.');
 }
 
+/// Nomor telepon disimpan ternormalisasi `+62...` atau null.
+///
+/// Menerima `0812...`, `+62812...`, `62812...`, dan mengabaikan spasi/tanda
+/// hubung. Nilai kosong berarti "hapus nomor" (null), bukan string kosong.
+String? normalizePhone(Object? raw) {
+  if (raw == null) return null;
+  if (raw is! String) {
+    throw const ApiException(
+      422,
+      'Field "phone" harus teks.',
+      code: 'invalid_phone',
+    );
+  }
+
+  final cleaned = raw.replaceAll(RegExp(r'[\s\-().]'), '');
+  if (cleaned.isEmpty) return null;
+
+  String digits;
+  if (cleaned.startsWith('+62')) {
+    digits = cleaned.substring(3);
+  } else if (cleaned.startsWith('62')) {
+    digits = cleaned.substring(2);
+  } else if (cleaned.startsWith('0')) {
+    digits = cleaned.substring(1);
+  } else {
+    throw const ApiException(
+      422,
+      'Nomor telepon harus diawali 08, 62, atau +62.',
+      code: 'invalid_phone',
+    );
+  }
+
+  // Nomor Indonesia setelah kode negara: 8xx, total 9-12 digit.
+  if (!RegExp(r'^8\d{8,11}$').hasMatch(digits)) {
+    throw const ApiException(
+      422,
+      'Nomor telepon tidak valid. Contoh: 081234567890.',
+      code: 'invalid_phone',
+    );
+  }
+  return '+62$digits';
+}
+
 UserRole _selfServiceRole(Object? raw) {
   if (raw == null) return UserRole.buyer;
   if (raw is! String) {
-    throw const ApiException(422, 'Field "role" harus teks.', code: 'invalid_role');
+    throw const ApiException(
+      422,
+      'Field "role" harus teks.',
+      code: 'invalid_role',
+    );
   }
   final role = raw.trim().toLowerCase();
   return switch (role) {
     'buyer' => UserRole.buyer,
     'merchant' => UserRole.merchant,
     'admin' => throw const ApiException(
-        403,
-        'Akun admin tidak bisa didaftarkan lewat endpoint ini.',
-        code: 'role_not_allowed',
-      ),
+      403,
+      'Akun admin tidak bisa didaftarkan lewat endpoint ini.',
+      code: 'role_not_allowed',
+    ),
     _ => throw const ApiException(
-        422,
-        'Role harus "buyer" atau "merchant".',
-        code: 'invalid_role',
-      ),
+      422,
+      'Role harus "buyer" atau "merchant".',
+      code: 'invalid_role',
+    ),
   };
 }
 

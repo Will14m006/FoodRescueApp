@@ -32,8 +32,7 @@ class FakeAuthRepository implements AuthRepository {
   Future<AuthUser> login({
     required String email,
     required String password,
-  }) async =>
-      user;
+  }) async => user;
 
   @override
   Future<AuthUser> register({
@@ -41,8 +40,8 @@ class FakeAuthRepository implements AuthRepository {
     required String email,
     required String password,
     UserRole role = UserRole.buyer,
-  }) async =>
-      user;
+    String? phone,
+  }) async => user;
 
   @override
   Future<AuthUser?> me(String token) async => user;
@@ -59,8 +58,8 @@ class FakeAuthRepository implements AuthRepository {
     required String token,
     String? name,
     String? email,
-  }) async =>
-      user;
+    String? phone,
+  }) async => user;
 }
 
 /// Lokasi palsu supaya widget test tidak meminta izin GPS.
@@ -100,8 +99,9 @@ Future<List<Override>> sessionOverrides({AuthUser? user = testUser}) async {
   final store = await useInMemorySession(user: user);
   return [
     sessionStoreProvider.overrideWithValue(store),
-    authRepositoryProvider
-        .overrideWithValue(FakeAuthRepository(user: user ?? testUser)),
+    authRepositoryProvider.overrideWithValue(
+      FakeAuthRepository(user: user ?? testUser),
+    ),
     locationRepositoryProvider.overrideWithValue(FakeLocationRepository()),
   ];
 }
@@ -113,11 +113,10 @@ String encodeSession({
   String name = 'William',
   String email = 'william@test.com',
   String role = 'buyer',
-}) =>
-    jsonEncode({
-      'token': token,
-      'id': id,
-      'name': name,
-      'email': email,
-      'role': role,
-    });
+}) => jsonEncode({
+  'token': token,
+  'id': id,
+  'name': name,
+  'email': email,
+  'role': role,
+});

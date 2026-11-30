@@ -73,39 +73,40 @@ class _TitleAndPrice extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
+          // Nama boleh 2 baris: memotong nama toko jadi "Nasi Goreng Sisa"
+          // lebih buruk daripada kartu sedikit lebih tinggi.
           Text(
             food.name,
             style: AppTextStyles.bodyStrong.copyWith(fontSize: 13.5),
-            maxLines: 1,
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
           ),
+          // Wrap (bukan Row + Flexible): harga diskon tidak boleh dipotong.
+          // Kalau satu baris tidak cukup, harga asli turun ke baris berikutnya,
+          // bukan dipendekkan jadi "Rp 10...".
           const SizedBox(height: 3),
-          Row(
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 5,
+            runSpacing: 0,
             children: [
-              Flexible(
-                child: Text(
-                  food.formattedDiscountPrice,
-                  style: AppTextStyles.bodyStrong.copyWith(
-                    fontSize: 14,
-                    color: AppColors.primaryDark,
-                    fontWeight: FontWeight.w900,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+              Text(
+                food.formattedDiscountPrice,
+                style: AppTextStyles.bodyStrong.copyWith(
+                  fontSize: 14,
+                  color: AppColors.primaryDark,
+                  fontWeight: FontWeight.w900,
                 ),
+                maxLines: 1,
               ),
-              const SizedBox(width: 5),
-              Flexible(
-                child: Text(
-                  food.formattedOriginalPrice,
-                  style: AppTextStyles.caption.copyWith(
-                    fontSize: 9.5,
-                    decoration: TextDecoration.lineThrough,
-                    decorationColor: AppColors.textHint,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+              Text(
+                food.formattedOriginalPrice,
+                style: AppTextStyles.caption.copyWith(
+                  fontSize: 9.5,
+                  decoration: TextDecoration.lineThrough,
+                  decorationColor: AppColors.textHint,
                 ),
+                maxLines: 1,
               ),
             ],
           ),

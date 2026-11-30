@@ -16,13 +16,17 @@ class ProfileUpdateNotifier extends AsyncNotifier<AuthUser?> {
     required AuthUser current,
     required String name,
     required String email,
+    String? phone,
   }) async {
     state = const AsyncLoading();
     state = await AsyncValue.guard(
-      () => ref.read(profileRepositoryProvider).updateProfile(
+      () => ref
+          .read(profileRepositoryProvider)
+          .updateProfile(
             current: current,
             name: name,
             email: email,
+            phone: phone,
           ),
     );
   }
@@ -36,5 +40,5 @@ final profileRepositoryProvider = Provider<ProfileRepository>((ref) {
 
 final profileUpdateProvider =
     AsyncNotifierProvider<ProfileUpdateNotifier, AuthUser?>(
-  ProfileUpdateNotifier.new,
-);
+      ProfileUpdateNotifier.new,
+    );

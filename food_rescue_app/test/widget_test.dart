@@ -35,8 +35,9 @@ Future<void> _pumpApp(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('tanpa sesi: diarahkan ke halaman masuk',
-      (WidgetTester tester) async {
+  testWidgets('tanpa sesi: diarahkan ke halaman masuk', (
+    WidgetTester tester,
+  ) async {
     await _pumpApp(tester);
 
     expect(find.text('Food Rescue'), findsOneWidget);
@@ -45,8 +46,9 @@ void main() {
     expect(find.text('SELAMATKAN MAKANAN'), findsNothing);
   });
 
-  testWidgets('form login punya field email & password + tombol daftar',
-      (WidgetTester tester) async {
+  testWidgets('form login punya field email & password + tombol daftar', (
+    WidgetTester tester,
+  ) async {
     await _pumpApp(tester);
 
     expect(find.byType(TextFormField), findsNWidgets(2));
@@ -55,23 +57,25 @@ void main() {
     expect(find.text('Belum punya akun? Daftar'), findsOneWidget);
   });
 
-  testWidgets('mode daftar: muncul field nama dan pilihan peran',
-      (WidgetTester tester) async {
+  testWidgets('mode daftar: muncul field nama dan pilihan peran', (
+    WidgetTester tester,
+  ) async {
     await _pumpApp(tester);
 
     await tester.tap(find.text('Belum punya akun? Daftar'));
     await tester.pumpAndSettle();
 
     expect(find.text('Daftar Akun'), findsOneWidget);
-    expect(find.byType(TextFormField), findsNWidgets(3));
+    expect(find.byType(TextFormField), findsNWidgets(4));
     expect(find.widgetWithText(ChoiceChip, 'Pembeli'), findsOneWidget);
     expect(find.widgetWithText(ChoiceChip, 'Merchant'), findsOneWidget);
     // Admin tidak bisa didaftarkan sendiri dari aplikasi.
     expect(find.widgetWithText(ChoiceChip, 'Admin'), findsNothing);
   });
 
-  testWidgets('alamat server tampil supaya jelas backend mana yang dituju',
-      (WidgetTester tester) async {
+  testWidgets('alamat server tampil supaya jelas backend mana yang dituju', (
+    WidgetTester tester,
+  ) async {
     await _pumpApp(tester);
 
     expect(find.textContaining('Server: http'), findsOneWidget);
