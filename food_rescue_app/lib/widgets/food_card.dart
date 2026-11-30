@@ -6,10 +6,11 @@ import '../core/theme/app_text_styles.dart';
 import '../models/surplus_food_model.dart';
 import 'food_image.dart';
 
-/// Card untuk satu item makanan surplus di katalog (Buyer Feed).
+/// Card makanan di katalog (Buyer Feed).
 ///
-/// Desain: thumbnail gradient dengan emoji, badge diskon, rating, dan
-/// harga diskon yang menonjol. Full-width di mobile, grid di desktop.
+/// Susunan mengikuti referensi desain: nama → harga → foto besar → info
+/// singkat → tombol `+`. Tinggi tiap bagian dipatok (bukan Expanded penuh)
+/// supaya kartu tidak meluap di layar sempit atau font besar.
 class FoodCard extends StatelessWidget {
   final SurplusFood food;
   final VoidCallback onBook;
@@ -25,222 +26,230 @@ class FoodCard extends StatelessWidget {
           '${food.name} dari ${food.merchantName}, ${food.formattedDiscountPrice}, '
           'sisa ${food.quota} porsi, ambil pukul ${food.pickupWindow}',
       button: false,
-      child: Container(
-      decoration: BoxDecoration(
+      child: Material(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(AppRadius.xl),
-        border: Border.all(color: AppColors.outline.withValues(alpha: 0.7)),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primaryDarker.withValues(alpha: 0.05),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
+        child: InkWell(
+          onTap: onBook,
+          borderRadius: BorderRadius.circular(AppRadius.xl),
+          child: Container(
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(AppRadius.xl),
+              border: Border.all(
+                color: AppColors.outline.withValues(alpha: 0.6),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _TitleAndPrice(food: food),
+                _Photo(food: food),
+                _MetaRow(food: food, onBook: onBook),
+              ],
+            ),
           ),
-        ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TitleAndPrice extends StatelessWidget {
+  const _TitleAndPrice({required this.food});
+
+  final SurplusFood food;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md + 2,
+        AppSpacing.md + 2,
+        AppSpacing.md + 2,
+        0,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          // === Thumbnail ===
-          Stack(
+          Text(
+            food.name,
+            style: AppTextStyles.bodyStrong.copyWith(fontSize: 13.5),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 3),
+          Row(
             children: [
-              SizedBox(
-                height: 150,
-                width: double.infinity,
-                child: ClipRRect(
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(AppRadius.xl),
+              Flexible(
+                child: Text(
+                  food.formattedDiscountPrice,
+                  style: AppTextStyles.bodyStrong.copyWith(
+                    fontSize: 14,
+                    color: AppColors.primaryDark,
+                    fontWeight: FontWeight.w900,
                   ),
-                  child: FoodImage(food: food),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
-              // Gradasi bawah supaya badge tetap terbaca di atas foto terang.
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      borderRadius: const BorderRadius.vertical(
-                        top: Radius.circular(AppRadius.xl),
-                      ),
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Colors.black.withValues(alpha: 0.18),
-                          Colors.transparent,
-                          Colors.black.withValues(alpha: 0.10),
-                        ],
-                        stops: const [0, 0.45, 1],
-                      ),
-                    ),
+              const SizedBox(width: 5),
+              Flexible(
+                child: Text(
+                  food.formattedOriginalPrice,
+                  style: AppTextStyles.caption.copyWith(
+                    fontSize: 9.5,
+                    decoration: TextDecoration.lineThrough,
+                    decorationColor: AppColors.textHint,
                   ),
-                ),
-              ),
-              // Badge diskon
-              Positioned(
-                top: AppSpacing.sm + 2,
-                left: AppSpacing.sm + 2,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: AppColors.accent,
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
-                  ),
-                  child: Text(
-                    '-${food.discountPercent}%',
-                    style: AppTextStyles.base.copyWith(
-                      color: AppColors.textOnPrimary,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-              ),
-              // Badge sisa porsi (data nyata dari server, bukan rating karangan)
-              Positioned(
-                top: AppSpacing.sm + 2,
-                right: AppSpacing.sm + 2,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: AppColors.surface.withValues(alpha: 0.92),
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.inventory_2_outlined, size: 12, color: AppColors.warning),
-                      const SizedBox(width: 2),
-                      Text(
-                        '${food.quota}',
-                        style: AppTextStyles.base.copyWith(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                    ],
-                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
             ],
           ),
+        ],
+      ),
+    );
+  }
+}
 
-          // === Detail ===
-          Padding(
-            padding: const EdgeInsets.all(AppSpacing.md + 2),
+class _Photo extends StatelessWidget {
+  const _Photo({required this.food});
+
+  final SurplusFood food;
+
+  @override
+  Widget build(BuildContext context) {
+    // Foto memakai sisa tinggi kartu: tinggi kartu mengikuti lebar kolom
+    // grid, jadi tinggi tetap (mis. 100) meluap di layar sempit. Expanded
+    // harus jadi child langsung Column, jadi Padding ada di dalamnya.
+    return Expanded(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          AppSpacing.sm,
+          AppSpacing.md,
+          AppSpacing.sm,
+        ),
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(AppRadius.lg),
+                child: FoodImage(food: food),
+              ),
+            ),
+            // Diskon = alasan utama membeli surplus, jadi tetap terlihat
+            // walau foto memakan ruang terbesar.
+            Positioned(
+              top: 6,
+              left: 6,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                decoration: BoxDecoration(
+                  color: AppColors.accent,
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                ),
+                child: Text(
+                  '-${food.discountPercent}%',
+                  style: AppTextStyles.base.copyWith(
+                    color: AppColors.textOnPrimary,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MetaRow extends StatelessWidget {
+  const _MetaRow({required this.food, required this.onBook});
+
+  final SurplusFood food;
+  final VoidCallback onBook;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md + 2,
+        0,
+        AppSpacing.md + 2,
+        AppSpacing.md + 2,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Row(
                   children: [
-                    Expanded(
+                    const Icon(
+                      Icons.access_time_rounded,
+                      size: 12,
+                      color: AppColors.textHint,
+                    ),
+                    const SizedBox(width: 3),
+                    Flexible(
                       child: Text(
-                        food.merchantName,
-                        style: AppTextStyles.caption,
+                        food.pickupWindow,
+                        style: AppTextStyles.caption.copyWith(fontSize: 10.5),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    const Icon(Icons.storefront_outlined, size: 12, color: AppColors.textHint),
                   ],
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  food.name,
-                  style: AppTextStyles.bodyStrong.copyWith(fontSize: 15),
+                  'Sisa ${food.quota} porsi',
+                  style: AppTextStyles.caption.copyWith(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    color: food.quota <= 2
+                        ? AppColors.accentDark
+                        : AppColors.primaryDark,
+                  ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                Row(
-                  children: [
-                    Icon(Icons.access_time_rounded, size: 13, color: AppColors.textHint),
-                    const SizedBox(width: 4),
-                    Flexible(
-                      child: Text(
-                        food.pickupWindow,
-                        style: AppTextStyles.caption,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      food.formattedDiscountPrice,
-                      style: AppTextStyles.bodyStrong.copyWith(
-                        fontSize: 17,
-                        color: AppColors.primary,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Text(
-                      food.formattedOriginalPrice,
-                      style: AppTextStyles.caption.copyWith(
-                        decoration: TextDecoration.lineThrough,
-                        decorationColor: AppColors.textHint,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.md),
-                Row(
-                  children: [
-                    // Sisa kuota
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: food.quota <= 2
-                            ? AppColors.accentLight
-                            : AppColors.primaryLight,
-                        borderRadius: BorderRadius.circular(AppRadius.pill),
-                      ),
-                      child: Text(
-                        food.quota <= 2 ? 'Sisa ${food.quota}!' : 'Sisa ${food.quota}',
-                        style: AppTextStyles.base.copyWith(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: food.quota <= 2 ? AppColors.accentDark : AppColors.primaryDark,
-                        ),
-                      ),
-                    ),
-                    const Spacer(),
-                    // Tombol pesan
-                    SizedBox(
-                      height: 44,
-                      child: ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.primary,
-                          foregroundColor: AppColors.textOnPrimary,
-                          elevation: 0,
-                          padding: const EdgeInsets.symmetric(horizontal: 20),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(AppRadius.pill),
-                          ),
-                        ),
-                        onPressed: onBook,
-                        child: const Text(
-                          'Pesan',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
                 ),
               ],
             ),
           ),
+          const SizedBox(width: AppSpacing.sm),
+          // Tombol `+` kotak-rounded seperti referensi.
+          Semantics(
+            button: true,
+            label: 'Pesan ${food.name}',
+            child: Material(
+              color: AppColors.primary,
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              child: InkWell(
+                onTap: onBook,
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                child: const SizedBox(
+                  width: 34,
+                  height: 34,
+                  child: Icon(
+                    Icons.add_rounded,
+                    color: AppColors.textOnPrimary,
+                    size: 21,
+                  ),
+                ),
+              ),
+            ),
+          ),
         ],
-      ),
       ),
     );
   }

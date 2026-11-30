@@ -42,7 +42,7 @@ void main() {
     expect(find.text('Food Rescue'), findsOneWidget);
     expect(find.text('Masuk'), findsWidgets);
     // Dashboard pembeli tidak boleh tampil.
-    expect(find.textContaining('katalog surplus hari ini'), findsNothing);
+    expect(find.text('SELAMATKAN MAKANAN'), findsNothing);
   });
 
   testWidgets('form login punya field email & password + tombol daftar',

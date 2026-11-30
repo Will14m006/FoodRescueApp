@@ -4,42 +4,53 @@ import '../core/theme/app_colors.dart';
 import '../core/theme/app_spacing.dart';
 
 /// Skeleton loading (shimmer) yang dipakai saat katalog sedang dimuat.
-/// Memberi kesan aplikasi cepat & modern dibanding spinner biasa.
+///
+/// Bentuknya mengikuti tata letak [FoodCard]: judul & harga di atas, foto
+/// besar di tengah, lalu baris meta + tombol bulat. Kalau bentuk skeleton
+/// berbeda dari kartu aslinya, transisi terasa "melompat".
 class FoodCardSkeleton extends StatelessWidget {
   const FoodCardSkeleton({super.key});
 
   @override
   Widget build(BuildContext context) {
     return Container(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md + 2,
+        AppSpacing.md + 2,
+        AppSpacing.md + 2,
+        AppSpacing.md + 2,
+      ),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(AppRadius.xl),
-        border: Border.all(color: AppColors.outline.withValues(alpha: 0.7)),
+        border: Border.all(color: AppColors.outline.withValues(alpha: 0.6)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _SkeletonBlock(
-            height: 120,
-            width: double.infinity,
-            radius: const BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(AppSpacing.md + 2),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: const [
-                _SkeletonBlock(height: 10, width: 90),
-                SizedBox(height: 10),
-                _SkeletonBlock(height: 14, width: double.infinity),
-                SizedBox(height: 10),
-                _SkeletonBlock(height: 10, width: 110),
-                SizedBox(height: 14),
-                _SkeletonBlock(height: 18, width: 100),
-                SizedBox(height: AppSpacing.md),
-                _SkeletonBlock(height: 34, width: double.infinity, radius: null),
-              ],
+          const _SkeletonBlock(height: 12, width: 100),
+          const SizedBox(height: 8),
+          const _SkeletonBlock(height: 12, width: 70),
+          const SizedBox(height: 6),
+          const _SkeletonBlock(height: 11, width: 90),
+          const SizedBox(height: AppSpacing.sm),
+          const Expanded(
+            child: _SkeletonBlock(
+              width: double.infinity,
+              radius: BorderRadius.all(Radius.circular(AppRadius.lg)),
             ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Row(
+            children: const [
+              Expanded(child: _SkeletonBlock(height: 20, width: double.infinity)),
+              SizedBox(width: AppSpacing.sm),
+              _SkeletonBlock(
+                width: 36,
+                height: 36,
+                radius: BorderRadius.all(Radius.circular(AppRadius.md)),
+              ),
+            ],
           ),
         ],
       ),
@@ -48,12 +59,12 @@ class FoodCardSkeleton extends StatelessWidget {
 }
 
 class _SkeletonBlock extends StatefulWidget {
-  final double height;
+  final double? height;
   final double? width;
   final BorderRadius? radius;
 
   const _SkeletonBlock({
-    required this.height,
+    this.height,
     this.width,
     this.radius,
   });

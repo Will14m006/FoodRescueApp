@@ -18,6 +18,11 @@ import 'package:food_rescue_app/widgets/responsive_body.dart';
 
 import 'support/fakes.dart';
 
+SliverGridDelegateWithMaxCrossAxisExtent _delegate(WidgetTester tester) {
+  final grid = tester.widget<SliverGrid>(find.byType(SliverGrid).first);
+  return grid.gridDelegate as SliverGridDelegateWithMaxCrossAxisExtent;
+}
+
 Future<void> _pumpApp(WidgetTester tester, Size size) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
@@ -48,18 +53,19 @@ void main() {
       (WidgetTester tester) async {
     await _pumpApp(tester, const Size(400, 900));
 
-    final smallGrid = tester.widget<GridView>(find.byType(GridView).first);
-    final smallDelegate =
-        smallGrid.gridDelegate as SliverGridDelegateWithMaxCrossAxisExtent;
-    expect(smallDelegate.maxCrossAxisExtent, greaterThanOrEqualTo(400));
+    // Katalog memakai grid 2 kolom di HP, bukan satu kolom penuh: kartu
+    // dirancang untuk pasangan seperti referensi desain.
+    final phoneDelegate = _delegate(tester);
+    final phoneColumns = (400 / phoneDelegate.maxCrossAxisExtent).ceil();
+    expect(phoneColumns, greaterThanOrEqualTo(2));
+    expect(phoneColumns, lessThanOrEqualTo(3));
 
     tester.view.physicalSize = const Size(1400, 1000);
     await tester.pumpAndSettle();
 
-    final wideGrid = tester.widget<GridView>(find.byType(GridView).first);
-    final wideDelegate =
-        wideGrid.gridDelegate as SliverGridDelegateWithMaxCrossAxisExtent;
-    expect(wideDelegate.maxCrossAxisExtent, lessThan(1400));
+    final wideDelegate = _delegate(tester);
+    final wideColumns = (1400 / wideDelegate.maxCrossAxisExtent).ceil();
+    expect(wideColumns, greaterThan(phoneColumns));
   });
 
   testWidgets('layout adaptif: konten dibatasi lebar di layar besar',

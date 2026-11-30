@@ -69,10 +69,10 @@ void main() {
     await _pumpApp(tester, repo);
 
     // 1. Dashboard pembeli tampil (sesi dipulihkan, tanpa layar login).
-    expect(find.textContaining('katalog surplus hari ini'), findsOneWidget);
+    expect(find.text('SELAMATKAN MAKANAN'), findsOneWidget);
 
     // 2. Pilih makanan pertama.
-    await tester.tap(find.text('Pesan').first);
+    await tester.tap(find.byIcon(Icons.add_rounded).first);
     await tester.pumpAndSettle();
 
     // 3. Isi jumlah lalu pesan (nama tidak ditanyakan lagi).
@@ -127,7 +127,9 @@ void main() {
     // 8. Riwayat pesanan read-only menampilkan pesanan yang sama.
     await tester.tap(find.byIcon(Icons.arrow_back_rounded));
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.history_rounded));
+    await tester.tap(find.byTooltip('Profil'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Riwayat Pesanan'));
     await tester.pumpAndSettle();
 
     expect(find.text('Riwayat Pesanan'), findsOneWidget);

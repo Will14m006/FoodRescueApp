@@ -99,8 +99,8 @@ void main() {
       ),
     ]);
 
-    expect(find.textContaining('katalog surplus hari ini'), findsOneWidget);
-    expect(find.text('Kafe Senja'), findsWidgets);
+    expect(find.text('SELAMATKAN MAKANAN'), findsOneWidget);
+    expect(find.text('Pastry & Croissant'), findsWidgets);
     expect(find.byType(FoodCardSkeleton), findsNothing);
   });
 
@@ -155,7 +155,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Yah, ada yang salah'), findsNothing);
-    expect(find.text('Kafe Senja'), findsWidgets);
+    expect(find.text('Pastry & Croissant'), findsWidgets);
   });
 }
 
