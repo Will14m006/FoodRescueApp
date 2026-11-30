@@ -18,8 +18,26 @@ final adminStatsProvider = FutureProvider<AdminStats>((ref) async {
   return ref.read(adminRepositoryProvider).stats(token: user.token);
 });
 
-/// Filter peran di daftar user admin.
-final adminUserFilterProvider = StateProvider<UserRole?>((ref) => null);
+/// Tab aktif di Pengguna: 0 = pembeli, 1 = merchant, 2 = semua.
+/// Tab terpisah membuat admin tidak perlu menebak peran saat mencari akun
+/// toko, padahal tugas utamanya justru mengelola merchant.
+/// Penyaringan peran dilakukan di klien (lihat `AdminUsersTab`) — daftar admin
+/// dimuat sekali, jadi berpindah tab tidak memicu request baru.
+final adminUserTabProvider = StateProvider<int>((ref) => 0);
+
+/// Detail satu user, dimuat saat bottom sheet dibuka.
+final adminUserDetailProvider = FutureProvider.family<AdminUserDetail, int>((
+  ref,
+  userId,
+) async {
+  final user = ref.watch(currentUserProvider);
+  if (user == null || user.role != UserRole.admin) {
+    throw StateError('Hanya admin yang bisa melihat detail pengguna.');
+  }
+  return ref
+      .read(adminRepositoryProvider)
+      .userDetail(token: user.token, userId: userId);
+});
 
 /// Kata kunci pencarian user (email atau nama).
 final adminUserSearchProvider = StateProvider<String>((ref) => '');
@@ -30,11 +48,9 @@ final adminUsersProvider = FutureProvider<List<AdminUser>>((ref) async {
     throw StateError('Hanya admin yang bisa melihat daftar user.');
   }
 
-  return ref.read(adminRepositoryProvider).users(
-        token: user.token,
-        role: ref.watch(adminUserFilterProvider),
-        query: ref.watch(adminUserSearchProvider),
-      );
+  return ref
+      .read(adminRepositoryProvider)
+      .users(token: user.token, query: ref.watch(adminUserSearchProvider));
 });
 
 /// Semua makanan lintas toko.
@@ -55,10 +71,9 @@ final adminOrdersProvider = FutureProvider<List<Order>>((ref) async {
   if (user == null || user.role != UserRole.admin) {
     throw StateError('Hanya admin yang bisa melihat semua pesanan.');
   }
-  return ref.read(adminRepositoryProvider).orders(
-        token: user.token,
-        status: ref.watch(adminOrderFilterProvider),
-      );
+  return ref
+      .read(adminRepositoryProvider)
+      .orders(token: user.token, status: ref.watch(adminOrderFilterProvider));
 });
 
 /// Tangguhkan / aktifkan akun lalu segarkan daftar.
@@ -72,11 +87,37 @@ Future<void> setUserActive(
     throw StateError('Hanya admin yang bisa mengubah akun.');
   }
 
-  await ref.read(adminRepositoryProvider).setUserActive(
+  await ref
+      .read(adminRepositoryProvider)
+      .setUserActive(token: user.token, userId: userId, isActive: isActive);
+  ref.invalidate(adminUsersProvider);
+  ref.invalidate(adminStatsProvider);
+  ref.invalidate(adminUserDetailProvider(userId));
+}
+
+/// Buat merchant baru (akun + toko), lalu segarkan daftar.
+Future<AdminUser> createMerchant(
+  WidgetRef ref, {
+  required String name,
+  required String email,
+  required String password,
+  required String storeName,
+}) async {
+  final user = ref.read(currentUserProvider);
+  if (user == null || user.role != UserRole.admin) {
+    throw StateError('Hanya admin yang bisa membuat akun merchant.');
+  }
+
+  final created = await ref
+      .read(adminRepositoryProvider)
+      .createMerchant(
         token: user.token,
-        userId: userId,
-        isActive: isActive,
+        name: name,
+        email: email,
+        password: password,
+        storeName: storeName,
       );
   ref.invalidate(adminUsersProvider);
   ref.invalidate(adminStatsProvider);
+  return created;
 }

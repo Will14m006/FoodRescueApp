@@ -106,12 +106,53 @@ class AdminUser {
   }
 }
 
+/// Detail satu user + statistik pesanannya (`GET /admin/users/<id>`).
+class AdminUserDetail {
+  final AdminUser user;
+  final int orders;
+  final int spent;
+
+  const AdminUserDetail({
+    required this.user,
+    required this.orders,
+    required this.spent,
+  });
+
+  factory AdminUserDetail.fromJson(Map<String, dynamic> json) {
+    final user = json['user'];
+    final stats = json['stats'];
+    if (user is! Map<String, dynamic> || stats is! Map) {
+      throw const ApiException('Detail user tidak valid.');
+    }
+    return AdminUserDetail(
+      user: AdminUser.fromJson(user),
+      orders: stats['orders'] as int? ?? 0,
+      spent: stats['spent'] as int? ?? 0,
+    );
+  }
+}
+
 abstract class AdminRepository {
   Future<AdminStats> stats({required String token});
   Future<List<AdminUser>> users({
     required String token,
     UserRole? role,
     String? query,
+  });
+
+  /// Detail user + jumlah pesanan dan total belanja.
+  Future<AdminUserDetail> userDetail({
+    required String token,
+    required int userId,
+  });
+
+  /// Buat akun merchant sekaligus profil tokonya (satu transaksi server).
+  Future<AdminUser> createMerchant({
+    required String token,
+    required String name,
+    required String email,
+    required String password,
+    required String storeName,
   });
 
   /// Tangguhkan (`false`) atau aktifkan kembali (`true`) akun.
@@ -135,8 +176,11 @@ class ApiAdminRepository implements AdminRepository {
 
   @override
   Future<AdminStats> stats({required String token}) async {
-    final body =
-        await api.request(method: 'GET', path: '/admin/stats', token: token);
+    final body = await api.request(
+      method: 'GET',
+      path: '/admin/stats',
+      token: token,
+    );
     return AdminStats.fromJson(body);
   }
 
@@ -165,6 +209,45 @@ class ApiAdminRepository implements AdminRepository {
         .whereType<Map<String, dynamic>>()
         .map(AdminUser.fromJson)
         .toList();
+  }
+
+  @override
+  Future<AdminUserDetail> userDetail({
+    required String token,
+    required int userId,
+  }) async {
+    final body = await api.request(
+      method: 'GET',
+      path: '/admin/users/$userId',
+      token: token,
+    );
+    return AdminUserDetail.fromJson(body);
+  }
+
+  @override
+  Future<AdminUser> createMerchant({
+    required String token,
+    required String name,
+    required String email,
+    required String password,
+    required String storeName,
+  }) async {
+    final body = await api.request(
+      method: 'POST',
+      path: '/admin/merchants',
+      token: token,
+      body: {
+        'name': name,
+        'email': email,
+        'password': password,
+        'storeName': storeName,
+      },
+    );
+    final user = body['user'];
+    if (user is! Map<String, dynamic>) {
+      throw const ApiException('Respons admin tidak sesuai.');
+    }
+    return AdminUser.fromJson(user);
   }
 
   @override
@@ -213,10 +296,7 @@ class ApiAdminRepository implements AdminRepository {
       method: 'GET',
       path: '/admin/orders',
       token: token,
-      query: {
-        'limit': '200',
-        if (status != null) 'status': status.jsonValue,
-      },
+      query: {'limit': '200', if (status != null) 'status': status.jsonValue},
     );
     final orders = body['orders'];
     if (orders is! List) {

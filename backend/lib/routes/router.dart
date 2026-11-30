@@ -45,16 +45,14 @@ Router buildRouter({
   router.mount('/', merchantRoutes(db: db, jwt: jwt).call);
   router.mount('/', foodRoutes(db: db, jwt: jwt, photos: photos).call);
   router.mount('/', orderRoutes(db: db, jwt: jwt).call);
-  router.mount('/', adminRoutes(db: db, jwt: jwt).call);
+  router.mount('/', adminRoutes(db: db, jwt: jwt, hasher: hasher).call);
 
   // Foto menu. Sebelum catch-all 404, dan sengaja tanpa auth: katalog publik
   // harus bisa menampilkan gambar tanpa token.
   router.get(
     '/uploads/<name|.*>',
-    (Request request) => serveUpload(
-      directory: photos.directory,
-      name: request.params['name'],
-    ),
+    (Request request) =>
+        serveUpload(directory: photos.directory, name: request.params['name']),
   );
 
   // Rute tak dikenal dijawab JSON, bukan halaman bawaan shelf.

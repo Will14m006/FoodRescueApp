@@ -4,9 +4,11 @@ import 'package:shelf_router/shelf_router.dart';
 
 import '../auth/auth_middleware.dart';
 import '../auth/jwt_service.dart';
+import '../auth/password_hasher.dart';
 import '../db/database.dart';
 import '../middleware/api_response.dart';
 import '../middleware/pagination.dart';
+import 'auth_routes.dart' show normalizeEmail, isValidEmail;
 import 'mappers.dart';
 import 'order_routes.dart';
 
@@ -15,9 +17,86 @@ import 'order_routes.dart';
 /// Admin **tidak** bisa dibuat lewat HTTP (lihat `auth_routes.dart`) dan tidak
 /// bisa menaikkan peran dirinya sendiri lewat API: pembuatan/promosi admin
 /// hanya lewat `tool/seed.dart` yang dijalankan di mesin server.
-Router adminRoutes({required AppDatabase db, required JwtService jwt}) {
+Router adminRoutes({
+  required AppDatabase db,
+  required JwtService jwt,
+  required PasswordHasher hasher,
+}) {
   final router = Router();
   final adminOnly = authGuard(jwt, roles: {UserRole.admin});
+
+  /// Buat akun merchant sekaligus profil tokonya dalam satu transaksi.
+  ///
+  /// Tanpa ini, alur "merchant baru" butuh tiga langkah manual (register →
+  /// login → PUT /merchants/me) dan bisa berhenti di tengah: user ber-role
+  /// merchant tanpa toko tidak bisa membuat makanan dan membingungkan admin.
+  /// Kalau salah satu insert gagal, keduanya dibatalkan.
+  router.post(
+    '/admin/merchants',
+    adminOnly((Request request) async {
+      final body = await readJsonObject(request);
+
+      final email = normalizeEmail(
+        requireString(body, 'email', maxLength: 254),
+      );
+      if (!isValidEmail(email)) {
+        throw const ApiException(
+          422,
+          'Format email tidak valid.',
+          code: 'invalid_email',
+        );
+      }
+      final password = requireString(body, 'password');
+      if (!PasswordHasher.isLengthValid(password)) {
+        throw ApiException(
+          422,
+          'Password harus ${PasswordHasher.minLength}–'
+          '${PasswordHasher.maxLengthBytes} byte.',
+          code: 'invalid_password',
+        );
+      }
+      final name = requireString(body, 'name', maxLength: 120);
+      final storeName = requireString(body, 'storeName', maxLength: 160);
+
+      final existing = await (db.select(
+        db.users,
+      )..where((t) => t.email.equals(email))).getSingleOrNull();
+      if (existing != null) {
+        throw const ApiException(
+          409,
+          'Email sudah terdaftar.',
+          code: 'email_taken',
+        );
+      }
+
+      // Hash di luar transaksi: bcrypt ~300 ms, jangan tahan lock SQLite.
+      final passwordHash = hasher.hash(password);
+
+      final result = await db.transaction(() async {
+        final user = await db
+            .into(db.users)
+            .insertReturning(
+              UsersCompanion.insert(
+                email: email,
+                passwordHash: passwordHash,
+                name: name,
+                role: UserRole.merchant,
+              ),
+            );
+        final merchant = await db
+            .into(db.merchants)
+            .insertReturning(
+              MerchantsCompanion.insert(storeName: storeName, ownerId: user.id),
+            );
+        return (user, merchant);
+      });
+
+      return ApiResponse.created({
+        'user': userJson(result.$1),
+        'merchant': merchantJson(result.$2),
+      });
+    }),
+  );
 
   /// Daftar user tanpa `passwordHash`, dengan paginasi.
   ///
@@ -49,7 +128,9 @@ Router adminRoutes({required AppDatabase db, required JwtService jwt}) {
       }
       if (search != null && search.isNotEmpty) {
         statement.where(
-          (t) => t.email.lower().contains(search) | t.name.lower().contains(search),
+          (t) =>
+              t.email.lower().contains(search) |
+              t.name.lower().contains(search),
         );
       }
 
@@ -76,25 +157,26 @@ Router adminRoutes({required AppDatabase db, required JwtService jwt}) {
         throw const ApiException(404, 'Pengguna tidak ditemukan.');
       }
 
-      final orderCount = await (db.selectOnly(db.orders)
-            ..addColumns([countAll()])
-            ..where(db.orders.buyerId.equals(user.id)))
-          .getSingle()
-          .then((row) => row.read(countAll()) ?? 0);
+      final orderCount =
+          await (db.selectOnly(db.orders)
+                ..addColumns([countAll()])
+                ..where(db.orders.buyerId.equals(user.id)))
+              .getSingle()
+              .then((row) => row.read(countAll()) ?? 0);
 
-      final spent = await (db.selectOnly(db.orders)
-            ..addColumns([db.orders.totalPrice.sum()])
-            ..where(db.orders.buyerId.equals(user.id))
-            ..where(db.orders.status.equalsValue(OrderStatus.cancelled).not()))
-          .getSingle()
-          .then((row) => row.read(db.orders.totalPrice.sum()) ?? 0);
+      final spent =
+          await (db.selectOnly(db.orders)
+                ..addColumns([db.orders.totalPrice.sum()])
+                ..where(db.orders.buyerId.equals(user.id))
+                ..where(
+                  db.orders.status.equalsValue(OrderStatus.cancelled).not(),
+                ))
+              .getSingle()
+              .then((row) => row.read(db.orders.totalPrice.sum()) ?? 0);
 
       return ApiResponse.ok({
         'user': userJson(user),
-        'stats': {
-          'orders': orderCount,
-          'spent': spent,
-        },
+        'stats': {'orders': orderCount, 'spent': spent},
       });
     }),
   );
@@ -172,10 +254,12 @@ Router adminRoutes({required AppDatabase db, required JwtService jwt}) {
 
       return ApiResponse.ok({
         'foods': pageRows
-            .map((food) => foodJson(
-                  food,
-                  merchantName: names[food.merchantId] ?? 'Mitra Food Rescue',
-                ))
+            .map(
+              (food) => foodJson(
+                food,
+                merchantName: names[food.merchantId] ?? 'Mitra Food Rescue',
+              ),
+            )
             .toList(),
         'count': pageRows.length,
         'total': all.length,
@@ -236,41 +320,74 @@ Router adminRoutes({required AppDatabase db, required JwtService jwt}) {
     '/admin/stats',
     adminOnly((Request request) async {
       final totalUsers = await _count(db, db.users);
-      final buyers = await _count(db, db.users,
-          where: db.users.role.equalsValue(UserRole.buyer));
-      final merchants = await _count(db, db.users,
-          where: db.users.role.equalsValue(UserRole.merchant));
-      final admins = await _count(db, db.users,
-          where: db.users.role.equalsValue(UserRole.admin));
-      final suspended = await _count(db, db.users,
-          where: db.users.isActive.equals(false));
+      final buyers = await _count(
+        db,
+        db.users,
+        where: db.users.role.equalsValue(UserRole.buyer),
+      );
+      final merchants = await _count(
+        db,
+        db.users,
+        where: db.users.role.equalsValue(UserRole.merchant),
+      );
+      final admins = await _count(
+        db,
+        db.users,
+        where: db.users.role.equalsValue(UserRole.admin),
+      );
+      final suspended = await _count(
+        db,
+        db.users,
+        where: db.users.isActive.equals(false),
+      );
 
       final stores = await _count(db, db.merchants);
-      final activeFoods = await _count(db, db.surplusFoods,
-          where: db.surplusFoods.isActive.equals(true));
-      final remainingQuota = await _sum(db, db.surplusFoods.quota,
-          table: db.surplusFoods,
-          where: db.surplusFoods.isActive.equals(true));
+      final activeFoods = await _count(
+        db,
+        db.surplusFoods,
+        where: db.surplusFoods.isActive.equals(true),
+      );
+      final remainingQuota = await _sum(
+        db,
+        db.surplusFoods.quota,
+        table: db.surplusFoods,
+        where: db.surplusFoods.isActive.equals(true),
+      );
 
       final totalOrders = await _count(db, db.orders);
-      final pendingOrders = await _count(db, db.orders,
-          where: db.orders.status.equalsValue(OrderStatus.pending));
-      final completedOrders = await _count(db, db.orders,
-          where: db.orders.status.equalsValue(OrderStatus.completed));
-      final cancelledOrders = await _count(db, db.orders,
-          where: db.orders.status.equalsValue(OrderStatus.cancelled));
+      final pendingOrders = await _count(
+        db,
+        db.orders,
+        where: db.orders.status.equalsValue(OrderStatus.pending),
+      );
+      final completedOrders = await _count(
+        db,
+        db.orders,
+        where: db.orders.status.equalsValue(OrderStatus.completed),
+      );
+      final cancelledOrders = await _count(
+        db,
+        db.orders,
+        where: db.orders.status.equalsValue(OrderStatus.cancelled),
+      );
 
       // Pesanan batal tidak dihitung sebagai pendapatan.
-      final revenue = await _sum(db, db.orders.totalPrice,
-          table: db.orders,
-          where: db.orders.status.equalsValue(OrderStatus.cancelled).not());
+      final revenue = await _sum(
+        db,
+        db.orders.totalPrice,
+        table: db.orders,
+        where: db.orders.status.equalsValue(OrderStatus.cancelled).not(),
+      );
 
       // Berapa porsi yang benar-benar terselamatkan (bukan dibatalkan).
-      final portionsSaved = await (db.selectOnly(db.orders)
-            ..addColumns([db.orders.quantity.sum()])
-            ..where(db.orders.status.equalsValue(OrderStatus.cancelled).not()))
-          .getSingle()
-          .then((row) => row.read(db.orders.quantity.sum()) ?? 0);
+      final portionsSaved =
+          await (db.selectOnly(db.orders)
+                ..addColumns([db.orders.quantity.sum()])
+                ..where(
+                  db.orders.status.equalsValue(OrderStatus.cancelled).not(),
+                ))
+              .getSingle()
+              .then((row) => row.read(db.orders.quantity.sum()) ?? 0);
 
       return ApiResponse.ok({
         'users': {
@@ -281,10 +398,7 @@ Router adminRoutes({required AppDatabase db, required JwtService jwt}) {
           'suspended': suspended,
         },
         'merchants': {'total': stores},
-        'foods': {
-          'active': activeFoods,
-          'remainingQuota': remainingQuota,
-        },
+        'foods': {'active': activeFoods, 'remainingQuota': remainingQuota},
         'orders': {
           'total': totalOrders,
           'pending': pendingOrders,
@@ -313,8 +427,9 @@ Future<Map<int, String>> _merchantNames(
 ) async {
   final unique = ids.toSet().toList();
   if (unique.isEmpty) return const {};
-  final rows =
-      await (db.select(db.merchants)..where((t) => t.id.isIn(unique))).get();
+  final rows = await (db.select(
+    db.merchants,
+  )..where((t) => t.id.isIn(unique))).get();
   return {for (final row in rows) row.id: row.storeName};
 }
 

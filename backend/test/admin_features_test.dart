@@ -1,4 +1,4 @@
-﻿import 'package:test/test.dart';
+import 'package:test/test.dart';
 
 import 'food_test.dart' show CatalogFixture;
 import 'support.dart';
@@ -47,10 +47,11 @@ void main() {
         body: {'isActive': false},
       );
 
-      final response = await api.request('POST', '/auth/login', body: {
-        'email': 'buyer@example.com',
-        'password': 'PasswordKuat123',
-      });
+      final response = await api.request(
+        'POST',
+        '/auth/login',
+        body: {'email': 'buyer@example.com', 'password': 'PasswordKuat123'},
+      );
       expect(response.statusCode, 403);
       final body = await api.json(response);
       expect((body['error'] as Map)['code'], 'account_suspended');
@@ -85,10 +86,11 @@ void main() {
         );
       }
 
-      final response = await api.request('POST', '/auth/login', body: {
-        'email': 'buyer@example.com',
-        'password': 'PasswordKuat123',
-      });
+      final response = await api.request(
+        'POST',
+        '/auth/login',
+        body: {'email': 'buyer@example.com', 'password': 'PasswordKuat123'},
+      );
       expect(response.statusCode, 200);
     });
 
@@ -140,8 +142,7 @@ void main() {
           '/admin/users/999999',
           token: adminToken,
           body: {'isActive': false},
-        ))
-            .statusCode,
+        )).statusCode,
         404,
       );
     });
@@ -174,28 +175,41 @@ void main() {
     test('admin melihat makanan lintas toko', () async {
       await fixture.food(merchantToken);
 
-      final response =
-          await api.request('GET', '/admin/foods', token: adminToken);
+      final response = await api.request(
+        'GET',
+        '/admin/foods',
+        token: adminToken,
+      );
       expect(response.statusCode, 200);
 
       final body = await api.json(response);
       expect((body['foods'] as List), isNotEmpty);
       expect(body['total'], isA<int>());
       // Nama toko ikut supaya admin tahu milik siapa.
-      expect(((body['foods'] as List).first as Map)['merchantName'],
-          isA<String>());
+      expect(
+        ((body['foods'] as List).first as Map)['merchantName'],
+        isA<String>(),
+      );
     });
 
     test('filter ?active=false', () async {
       final body = await api.json(
-        await api.request('GET', '/admin/foods?active=false', token: adminToken),
+        await api.request(
+          'GET',
+          '/admin/foods?active=false',
+          token: adminToken,
+        ),
       );
       expect(body['foods'], isEmpty);
     });
 
     test('buyer â†’ 403', () async {
       expect(
-        (await api.request('GET', '/admin/foods', token: buyerToken)).statusCode,
+        (await api.request(
+          'GET',
+          '/admin/foods',
+          token: buyerToken,
+        )).statusCode,
         403,
       );
     });
@@ -204,35 +218,117 @@ void main() {
   group('GET /admin/orders', () {
     test('admin melihat semua pesanan', () async {
       final foodId = await fixture.food(merchantToken);
-      await api.request('POST', '/orders', token: buyerToken, body: {
-        'foodId': foodId,
-        'quantity': 1,
-      });
+      await api.request(
+        'POST',
+        '/orders',
+        token: buyerToken,
+        body: {'foodId': foodId, 'quantity': 1},
+      );
 
-      final response =
-          await api.request('GET', '/admin/orders', token: adminToken);
+      final response = await api.request(
+        'GET',
+        '/admin/orders',
+        token: adminToken,
+      );
       expect(response.statusCode, 200);
 
       final body = await api.json(response);
       expect((body['orders'] as List), hasLength(1));
-      expect(((body['orders'] as List).first as Map)['buyerName'], isA<String>());
+      expect(
+        ((body['orders'] as List).first as Map)['buyerName'],
+        isA<String>(),
+      );
     });
 
     test('filter ?status=pending', () async {
       final body = await api.json(
-        await api.request('GET', '/admin/orders?status=pending',
-            token: adminToken),
+        await api.request(
+          'GET',
+          '/admin/orders?status=pending',
+          token: adminToken,
+        ),
       );
       expect(body['orders'], isEmpty);
     });
 
     test('status tak dikenal â†’ 422', () async {
       expect(
-        (await api.request('GET', '/admin/orders?status=ngawur',
-                token: adminToken))
-            .statusCode,
+        (await api.request(
+          'GET',
+          '/admin/orders?status=ngawur',
+          token: adminToken,
+        )).statusCode,
         422,
       );
+    });
+  });
+
+  group('POST /admin/merchants', () {
+    const body = {
+      'name': 'Toko Baru',
+      'email': 'tokobaru@example.com',
+      'password': 'PasswordKuat123',
+      'storeName': 'Warung Baru',
+    };
+
+    test('membuat user merchant + toko dalam satu request', () async {
+      final response = await api.request(
+        'POST',
+        '/admin/merchants',
+        token: adminToken,
+        body: body,
+      );
+
+      expect(response.statusCode, 201);
+      final json = await api.json(response);
+      expect((json['user'] as Map)['role'], 'merchant');
+      expect((json['user'] as Map)['passwordHash'], isNull);
+      expect((json['merchant'] as Map)['storeName'], 'Warung Baru');
+
+      // Merchant baru bisa langsung login dan sudah punya profil toko.
+      final login = await api.request(
+        'POST',
+        '/auth/login',
+        body: {'email': body['email'], 'password': body['password']},
+      );
+      expect(login.statusCode, 200);
+      final token = (await api.json(login))['token'] as String;
+      expect(
+        (await api.request('GET', '/merchants/me', token: token)).statusCode,
+        200,
+      );
+    });
+
+    test('email duplikat ditolak dan tidak membuat toko yatim', () async {
+      await api.request(
+        'POST',
+        '/admin/merchants',
+        token: adminToken,
+        body: body,
+      );
+
+      final duplicate = await api.request(
+        'POST',
+        '/admin/merchants',
+        token: adminToken,
+        body: {...body, 'storeName': 'Toko Kedua'},
+      );
+      expect(duplicate.statusCode, 409);
+
+      final stores = await (api.db.select(
+        api.db.merchants,
+      )..where((t) => t.storeName.equals('Toko Kedua'))).get();
+      expect(stores, isEmpty);
+    });
+
+    test('hanya admin yang boleh membuat merchant', () async {
+      final response = await api.request(
+        'POST',
+        '/admin/merchants',
+        token: buyerToken,
+        body: {...body, 'email': 'x@example.com'},
+      );
+      expect(response.statusCode, 403);
     });
   });
 
