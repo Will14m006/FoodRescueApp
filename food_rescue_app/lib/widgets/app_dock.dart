@@ -33,7 +33,7 @@ class DockItem {
 
 /// Tab dock yang mungkin aktif. Dipakai, bukan indeks angka, supaya jumlah
 /// tab per peran boleh berbeda (admin hanya 3) tanpa salah sorot.
-enum DockTab { home, orders, history, store, users, profile }
+enum DockTab { home, orders, history, users, profile }
 
 /// Dock navigasi bawah **sesuai peran**. Satu sumber kebenaran untuk semua
 /// layar: daftar tab pembeli/merchant/admin berbeda, tapi bentuknya sama.
@@ -110,13 +110,6 @@ class RoleDock extends ConsumerWidget {
             _push(context, AppRoutes.orderStatus, DockTab.orders);
           },
           badge: pending,
-        ),
-        _item(
-          Icons.storefront_outlined,
-          Icons.storefront_rounded,
-          'Toko',
-          DockTab.store,
-          () => _push(context, AppRoutes.merchantFoods, DockTab.store),
         ),
         _item(
           Icons.person_outline_rounded,
