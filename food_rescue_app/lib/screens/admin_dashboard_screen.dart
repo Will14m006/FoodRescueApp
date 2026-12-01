@@ -4,11 +4,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_spacing.dart';
 import '../core/theme/app_text_styles.dart';
+import '../core/ui/app_feedback.dart';
 import '../core/utils/formatters.dart';
 import '../providers/admin_provider.dart';
+import '../providers/auth_provider.dart';
 import '../repositories/admin_repository.dart';
 import '../routes/app_routes.dart';
 import '../widgets/app_dock.dart';
+import '../widgets/app_text_field.dart';
 import '../widgets/circle_icon_button.dart';
 import '../widgets/responsive_body.dart';
 import 'admin/admin_foods_tab.dart';
@@ -214,11 +217,107 @@ class _ScopeBar extends ConsumerWidget {
                   ),
                 ),
               ),
+              // Koreksi alamat/ongkir toko terpilih. Endpoint sudah ada; ini
+              // hanya jendela kecil supaya admin tak perlu alat lain.
+              if (scope != null &&
+                  stores.any((s) => s.merchantId == scope))
+                IconButton(
+                  tooltip: 'Ubah toko',
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                  icon: const Icon(
+                    Icons.edit_location_alt_outlined,
+                    size: 18,
+                    color: AppColors.primaryDark,
+                  ),
+                  onPressed: () => _showStoreEditor(
+                    context,
+                    ref,
+                    stores.firstWhere((s) => s.merchantId == scope),
+                  ),
+                ),
             ],
           ),
         ),
       ),
     );
+  }
+
+  Future<void> _showStoreEditor(
+    BuildContext context,
+    WidgetRef ref,
+    AdminStoreSummary store,
+  ) async {
+    final user = ref.read(currentUserProvider);
+    if (user == null) return;
+
+    final address = TextEditingController(text: store.address ?? '');
+    final fee = TextEditingController(text: '${store.deliveryFee}');
+
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(store.storeName),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AppTextField(
+              label: 'Alamat toko',
+              hint: 'Jl. Melati 12, Depok',
+              controller: address,
+              maxLines: 2,
+              textCapitalization: TextCapitalization.sentences,
+            ),
+            const SizedBox(height: AppSpacing.md),
+            AppTextField(
+              label: 'Ongkir (Rp, 0 = tanpa antar)',
+              hint: '8000',
+              controller: fee,
+              keyboardType: TextInputType.number,
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Simpan'),
+          ),
+        ],
+      ),
+    );
+    address.dispose();
+    fee.dispose();
+    if (saved != true || !context.mounted) return;
+
+    final rawFee = fee.text.trim();
+    final rawAddress = address.text.trim();
+    final deliveryFee = int.tryParse(rawFee);
+    if (deliveryFee == null || deliveryFee < 0) {
+      AppFeedback.error(context, 'Ongkir harus angka 0 atau lebih.');
+      return;
+    }
+
+    try {
+      await ref
+          .read(adminRepositoryProvider)
+          .updateMerchant(
+            token: user.token,
+            merchantId: store.merchantId,
+            address: rawAddress,
+            deliveryFee: deliveryFee,
+          );
+      ref.invalidate(adminFoodsProvider);
+      if (context.mounted) {
+        AppFeedback.success(context, 'Data toko diperbarui.');
+      }
+    } on Exception catch (error) {
+      if (context.mounted) AppFeedback.error(context, '$error');
+    }
   }
 }
 

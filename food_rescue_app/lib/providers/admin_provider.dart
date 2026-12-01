@@ -36,12 +36,16 @@ final adminStoresProvider = FutureProvider<List<AdminStoreSummary>>((
 
   final grouped = <int, AdminStoreSummary>{};
   for (final food in foods) {
+    final existing = grouped[food.merchantId];
+    if (existing != null) continue;
     grouped[food.merchantId] = AdminStoreSummary(
       storeName: food.merchantName,
       merchantId: food.merchantId,
       orders: 0,
       revenue: 0,
       pending: 0,
+      address: food.merchantAddress,
+      deliveryFee: food.deliveryFee,
     );
   }
 

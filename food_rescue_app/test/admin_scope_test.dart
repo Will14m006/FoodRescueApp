@@ -96,6 +96,14 @@ class _ScopedAdminRepo implements AdminRepository {
   }) async => rows;
 
   @override
+  Future<void> updateMerchant({
+    required String token,
+    required int merchantId,
+    String? address,
+    int? deliveryFee,
+  }) async {}
+
+  @override
   Future<List<AdminUser>> users({
     required String token,
     UserRole? role,

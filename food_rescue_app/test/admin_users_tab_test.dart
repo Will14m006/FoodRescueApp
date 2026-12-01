@@ -111,6 +111,14 @@ class _FakeAdminRepo implements AdminRepository {
     required String token,
     OrderStatus? status,
   }) async => const [];
+
+  @override
+  Future<void> updateMerchant({
+    required String token,
+    required int merchantId,
+    String? address,
+    int? deliveryFee,
+  }) async {}
 }
 
 Future<ProviderContainer> _pumpTab(

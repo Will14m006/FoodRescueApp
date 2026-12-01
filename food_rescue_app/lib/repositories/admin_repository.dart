@@ -146,12 +146,19 @@ class AdminStoreSummary {
   final int revenue;
   final int pending;
 
+  /// Alamat & ongkir untuk koreksi data dari sisi admin. Merchant juga bisa
+  /// mengubahnya sendiri lewat `PUT /merchants/me`.
+  final String? address;
+  final int deliveryFee;
+
   const AdminStoreSummary({
     required this.storeName,
     required this.merchantId,
     required this.orders,
     required this.revenue,
     required this.pending,
+    this.address,
+    this.deliveryFee = 0,
   });
 
   AdminStoreSummary copyWith({int? orders, int? revenue, int? pending}) {
@@ -161,6 +168,8 @@ class AdminStoreSummary {
       orders: orders ?? this.orders,
       revenue: revenue ?? this.revenue,
       pending: pending ?? this.pending,
+      address: address,
+      deliveryFee: deliveryFee,
     );
   }
 }
@@ -201,6 +210,14 @@ abstract class AdminRepository {
 
   /// Semua pesanan lintas toko, opsional filter status.
   Future<List<Order>> orders({required String token, OrderStatus? status});
+
+  /// Ubah alamat/ongkir toko (`PATCH /admin/merchants/<id>`).
+  Future<void> updateMerchant({
+    required String token,
+    required int merchantId,
+    String? address,
+    int? deliveryFee,
+  });
 }
 
 class ApiAdminRepository implements AdminRepository {
@@ -343,5 +360,23 @@ class ApiAdminRepository implements AdminRepository {
         .whereType<Map<String, dynamic>>()
         .map(Order.fromJson)
         .toList();
+  }
+
+  @override
+  Future<void> updateMerchant({
+    required String token,
+    required int merchantId,
+    String? address,
+    int? deliveryFee,
+  }) async {
+    await api.request(
+      method: 'PATCH',
+      path: '/admin/merchants/$merchantId',
+      token: token,
+      body: {
+        'address': ?address,
+        'deliveryFee': ?deliveryFee,
+      },
+    );
   }
 }
