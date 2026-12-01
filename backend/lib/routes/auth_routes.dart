@@ -255,6 +255,13 @@ Router authRoutes({
         name: name,
         email: email,
         phone: Value(phone),
+        address: body.containsKey('address')
+            ? Value(
+                (body['address'] as String?)?.trim().isEmpty ?? true
+                    ? null
+                    : (body['address'] as String).trim(),
+              )
+            : const Value.absent(),
       );
       await db.update(db.users).replace(updated);
 

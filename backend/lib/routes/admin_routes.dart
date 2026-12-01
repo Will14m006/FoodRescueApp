@@ -259,7 +259,10 @@ Router adminRoutes({
             .map(
               (food) => foodJson(
                 food,
-                merchantName: names[food.merchantId] ?? 'Mitra Food Rescue',
+                merchantName: names[food.merchantId]?.storeName ??
+                    'Mitra Food Rescue',
+                merchantAddress: names[food.merchantId]?.address,
+                deliveryFee: names[food.merchantId]?.deliveryFee ?? 0,
               ),
             )
             .toList(),
@@ -461,7 +464,301 @@ Router adminRoutes({
     }),
   );
 
+  /// Ubah alamat toko dari sisi admin. Merchant bisa ubah sendiri lewat
+  /// `PUT /merchants/me`; endpoint ini untuk admin yang merapikan data.
+  router.patch(
+    '/admin/merchants/<id>',
+    adminOnly((Request request) async {
+      final id = int.tryParse(request.params['id'] ?? '');
+      final merchant = id == null
+          ? null
+          : await (db.select(
+              db.merchants,
+            )..where((t) => t.id.equals(id))).getSingleOrNull();
+      if (merchant == null) {
+        throw const ApiException(404, 'Toko tidak ditemukan.');
+      }
+
+      final body = await readJsonObject(request);
+      final updated = merchant.copyWith(
+        storeName:
+            _optionalString(body, 'storeName', maxLength: 160) ??
+                merchant.storeName,
+        address: body.containsKey('address')
+            ? Value(_optionalString(body, 'address', maxLength: 400))
+            : const Value.absent(),
+        deliveryFee: body.containsKey('deliveryFee')
+            ? _optionalInt(body, 'deliveryFee', min: 0, max: 1000000)
+            : null,
+      );
+      await db.update(db.merchants).replace(updated);
+
+      return ApiResponse.ok({'merchant': merchantJson(updated)});
+    }),
+  );
+
+  /// Daftar semua promo, termasuk yang nonaktif — admin yang mengelola.
+  router.get(
+    '/admin/promos',
+    adminOnly((Request request) async {
+      final rows = await (db.select(db.promos)
+            ..orderBy([(t) => OrderingTerm.desc(t.createdAt)]))
+          .get();
+      return ApiResponse.ok({
+        'promos': rows.map(promoJson).toList(),
+        'count': rows.length,
+      });
+    }),
+  );
+
+  router.post(
+    '/admin/promos',
+    adminOnly((Request request) async {
+      final body = await readJsonObject(request);
+      final input = _PromoInput.parse(body);
+
+      final promo = await db.into(db.promos).insertReturning(
+            PromosCompanion.insert(
+              title: input.title,
+              description: Value(input.description),
+              type: Value(input.type),
+              value: input.value,
+              maxDiscount: Value(input.maxDiscount),
+              minSpend: Value(input.minSpend),
+              appliesTo: Value(input.appliesTo),
+              isActive: Value(input.isActive),
+              validFrom: Value(input.validFrom),
+              validUntil: Value(input.validUntil),
+              firstOrderOnly: Value(input.firstOrderOnly),
+              newAccountDays: Value(input.newAccountDays),
+              maxUsesPerUser: Value(input.maxUsesPerUser),
+            ),
+          );
+
+      return ApiResponse.created({'promo': promoJson(promo)});
+    }),
+  );
+
+  /// Ubah promo. Mengirim `isActive: false` = mematikan promo tanpa
+  /// menghapusnya, sehingga pesanan lama yang memakainya tetap punya jejak.
+  router.patch(
+    '/admin/promos/<id>',
+    adminOnly((Request request) async {
+      final id = int.tryParse(request.params['id'] ?? '');
+      final promo = id == null
+          ? null
+          : await (db.select(
+              db.promos,
+            )..where((t) => t.id.equals(id))).getSingleOrNull();
+      if (promo == null) {
+        throw const ApiException(404, 'Promo tidak ditemukan.');
+      }
+
+      final body = await readJsonObject(request);
+      final updated = promo.copyWith(
+        title: _optionalString(body, 'title', maxLength: 120) ?? promo.title,
+        description: body.containsKey('description')
+            ? (_optionalString(body, 'description', maxLength: 500) ?? '')
+            : promo.description,
+        type: body.containsKey('type')
+            ? _promoType(body, requireString(body, 'type'))
+            : promo.type,
+        value: _optionalInt(body, 'value', min: 1, max: 100000000) ??
+            promo.value,
+        maxDiscount: _optionalInt(body, 'maxDiscount', min: 0, max: 100000000) ??
+            promo.maxDiscount,
+        minSpend: _optionalInt(body, 'minSpend', min: 0, max: 100000000) ??
+            promo.minSpend,
+        appliesTo: body.containsKey('appliesTo')
+            ? _appliesTo(requireString(body, 'appliesTo'))
+            : promo.appliesTo,
+        isActive: _optionalBool(body, 'isActive') ?? promo.isActive,
+        validFrom: body.containsKey('validFrom')
+            ? Value(_optionalDate(body, 'validFrom'))
+            : const Value.absent(),
+        validUntil: body.containsKey('validUntil')
+            ? Value(_optionalDate(body, 'validUntil'))
+            : const Value.absent(),
+        firstOrderOnly:
+            _optionalBool(body, 'firstOrderOnly') ?? promo.firstOrderOnly,
+        newAccountDays:
+            _optionalInt(body, 'newAccountDays', min: 0, max: 3650) ??
+                promo.newAccountDays,
+        maxUsesPerUser:
+            _optionalInt(body, 'maxUsesPerUser', min: 0, max: 1000) ??
+                promo.maxUsesPerUser,
+      );
+      await db.update(db.promos).replace(updated);
+
+      return ApiResponse.ok({'promo': promoJson(updated)});
+    }),
+  );
+
   return router;
+}
+
+/// Input promo yang sudah tervalidasi. Aturan bisnis disimpan sebagai angka
+/// supaya server bisa menilai tanpa membaca teks bebas.
+class _PromoInput {
+  const _PromoInput({
+    required this.title,
+    required this.description,
+    required this.type,
+    required this.value,
+    required this.maxDiscount,
+    required this.minSpend,
+    required this.appliesTo,
+    required this.isActive,
+    required this.validFrom,
+    required this.validUntil,
+    required this.firstOrderOnly,
+    required this.newAccountDays,
+    required this.maxUsesPerUser,
+  });
+
+  final String title;
+  final String description;
+  final String type;
+  final int value;
+  final int maxDiscount;
+  final int minSpend;
+  final String appliesTo;
+  final bool isActive;
+  final DateTime? validFrom;
+  final DateTime? validUntil;
+  final bool firstOrderOnly;
+  final int newAccountDays;
+  final int maxUsesPerUser;
+
+  factory _PromoInput.parse(Map<String, dynamic> body) {
+    final type = _promoType(body, requireString(body, 'type'));
+    final value = requireInt(body, 'value', min: 1, max: 100000000);
+    if (type == 'percent' && value > 100) {
+      throw const ApiException(
+        422,
+        'Promo persen maksimal 100.',
+        code: 'invalid_value',
+      );
+    }
+
+    final from = _optionalDate(body, 'validFrom');
+    final until = _optionalDate(body, 'validUntil');
+    if (from != null && until != null && until.isBefore(from)) {
+      throw const ApiException(
+        422,
+        'Masa berlaku promo tidak masuk akal.',
+        code: 'invalid_validity',
+      );
+    }
+
+    final description =
+        (body['description'] is String ? body['description'] as String : '')
+            .trim();
+    if (description.length > 500) {
+      throw const ApiException(
+        422,
+        'Field "description" maksimal 500 karakter.',
+        code: 'invalid_description',
+      );
+    }
+
+    return _PromoInput(
+      title: requireString(body, 'title', maxLength: 120),
+      description: description,
+      type: type,
+      value: value,
+      maxDiscount: _optionalInt(body, 'maxDiscount', min: 0, max: 100000000) ?? 0,
+      minSpend: _optionalInt(body, 'minSpend', min: 0, max: 100000000) ?? 0,
+      appliesTo: _appliesTo(
+        body['appliesTo'] is String ? body['appliesTo'] as String : 'none',
+      ),
+      isActive: _optionalBool(body, 'isActive') ?? true,
+      validFrom: from,
+      validUntil: until,
+      firstOrderOnly: _optionalBool(body, 'firstOrderOnly') ?? false,
+      newAccountDays:
+          _optionalInt(body, 'newAccountDays', min: 0, max: 3650) ?? 0,
+      maxUsesPerUser:
+          _optionalInt(body, 'maxUsesPerUser', min: 0, max: 1000) ?? 0,
+    );
+  }
+}
+
+String _promoType(Map<String, dynamic> body, String raw) {
+  const allowed = {'percent', 'nominal', 'freeDelivery'};
+  if (!allowed.contains(raw)) {
+    throw const ApiException(
+      422,
+      'Field "type" harus percent, nominal, atau freeDelivery.',
+      code: 'invalid_type',
+    );
+  }
+  return raw;
+}
+
+String _appliesTo(String raw) {
+  const allowed = {'none', 'delivery', 'pickup'};
+  if (!allowed.contains(raw)) {
+    throw const ApiException(
+      422,
+      'Field "appliesTo" harus none, delivery, atau pickup.',
+      code: 'invalid_appliesTo',
+    );
+  }
+  return raw;
+}
+
+DateTime? _optionalDate(Map<String, dynamic> body, String key) {
+  final raw = body[key];
+  if (raw == null) return null;
+  if (raw is! String) {
+    throw ApiException(
+      422,
+      'Field "$key" harus tanggal ISO-8601.',
+      code: 'invalid_$key',
+    );
+  }
+  final parsed = DateTime.tryParse(raw);
+  if (parsed == null) {
+    throw ApiException(
+      422,
+      'Field "$key" harus tanggal ISO-8601.',
+      code: 'invalid_$key',
+    );
+  }
+  return parsed.toUtc();
+}
+
+String? _optionalString(
+  Map<String, dynamic> body,
+  String key, {
+  required int maxLength,
+}) {
+  if (!body.containsKey(key)) return null;
+  return requireString(body, key, maxLength: maxLength);
+}
+
+int? _optionalInt(
+  Map<String, dynamic> body,
+  String key, {
+  required int min,
+  required int max,
+}) {
+  if (!body.containsKey(key)) return null;
+  return requireInt(body, key, min: min, max: max);
+}
+
+bool? _optionalBool(Map<String, dynamic> body, String key) {
+  if (!body.containsKey(key)) return null;
+  final value = body[key];
+  if (value is! bool) {
+    throw ApiException(
+      422,
+      'Field "$key" harus true/false.',
+      code: 'invalid_$key',
+    );
+  }
+  return value;
 }
 
 Future<User?> _userById(AppDatabase db, String? rawId) {
@@ -470,7 +767,7 @@ Future<User?> _userById(AppDatabase db, String? rawId) {
   return (db.select(db.users)..where((t) => t.id.equals(id))).getSingleOrNull();
 }
 
-Future<Map<int, String>> _merchantNames(
+Future<Map<int, Merchant>> _merchantNames(
   AppDatabase db,
   Iterable<int> ids,
 ) async {
@@ -479,7 +776,7 @@ Future<Map<int, String>> _merchantNames(
   final rows = await (db.select(
     db.merchants,
   )..where((t) => t.id.isIn(unique))).get();
-  return {for (final row in rows) row.id: row.storeName};
+  return {for (final row in rows) row.id: row};
 }
 
 UserRole? _roleFromName(String name) {

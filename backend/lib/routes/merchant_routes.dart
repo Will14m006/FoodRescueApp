@@ -18,13 +18,15 @@ Router merchantRoutes({required AppDatabase db, required JwtService jwt}) {
   final router = Router();
   final merchantOnly = authGuard(jwt, roles: {UserRole.merchant});
 
-  // Upsert: dipakai untuk membuat maupun mengubah nama toko.
+  // Upsert: dipakai untuk membuat maupun mengubah profil toko.
   router.put(
     '/merchants/me',
     merchantOnly((Request request) async {
       final auth = authenticatedUser(request);
       final body = await readJsonObject(request);
       final storeName = requireString(body, 'storeName', maxLength: 160);
+      final address = _optionalString(body, 'address', maxLength: 400);
+      final deliveryFee = _optionalInt(body, 'deliveryFee', min: 0, max: 1000000);
 
       final existing = await merchantOf(db, auth.id);
 
@@ -34,10 +36,16 @@ Router merchantRoutes({required AppDatabase db, required JwtService jwt}) {
               MerchantsCompanion.insert(
                 storeName: storeName,
                 ownerId: auth.id,
+                address: Value(address),
+                deliveryFee: Value(deliveryFee ?? 0),
               ),
             );
       } else {
-        final updated = existing.copyWith(storeName: storeName);
+        final updated = existing.copyWith(
+          storeName: storeName,
+          address: address == null ? const Value.absent() : Value(address),
+          deliveryFee: deliveryFee,
+        );
         await db.update(db.merchants).replace(updated);
         merchant = updated;
       }
@@ -173,4 +181,21 @@ Future<Merchant?> merchantOf(AppDatabase db, int ownerId) {
   return (db.select(db.merchants)
         ..where((t) => t.ownerId.equals(ownerId)))
       .getSingleOrNull();
+}
+
+/// String opsional dari body JSON. `null` = field tidak dikirim.
+String? _optionalString(Map<String, dynamic> body, String key, {int? maxLength}) {
+  if (!body.containsKey(key)) return null;
+  return requireString(body, key, maxLength: maxLength);
+}
+
+/// Int opsional dari body JSON. `null` = field tidak dikirim.
+int? _optionalInt(
+  Map<String, dynamic> body,
+  String key, {
+  required int min,
+  required int max,
+}) {
+  if (!body.containsKey(key)) return null;
+  return requireInt(body, key, min: min, max: max);
 }

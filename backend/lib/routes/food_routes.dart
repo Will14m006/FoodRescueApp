@@ -38,18 +38,21 @@ Router foodRoutes({
       ..orderBy([(t) => OrderingTerm.desc(t.createdAt)]);
 
     final rows = await statement.get();
-    final names = await merchantNames(db, rows.map((r) => r.merchantId));
+    final merchants = await merchantNames(db, rows.map((r) => r.merchantId));
 
     final foods = rows
         .where((food) {
           if (query == null || query.isEmpty) return true;
-          final merchant = names[food.merchantId] ?? '';
+          final merchant = merchants[food.merchantId]?.storeName ?? '';
           return food.name.toLowerCase().contains(query) ||
               merchant.toLowerCase().contains(query);
         })
         .map((food) => foodJson(
               food,
-              merchantName: names[food.merchantId] ?? 'Mitra Food Rescue',
+              merchantName:
+                  merchants[food.merchantId]?.storeName ?? 'Mitra Food Rescue',
+              merchantAddress: merchants[food.merchantId]?.address,
+              deliveryFee: merchants[food.merchantId]?.deliveryFee ?? 0,
             ))
         .toList();
 
@@ -261,7 +264,7 @@ Future<Merchant?> _merchantById(AppDatabase db, int id) {
 }
 
 /// Satu query untuk semua merchant yang terlibat, bukan N+1.
-Future<Map<int, String>> merchantNames(
+Future<Map<int, Merchant>> merchantNames(
   AppDatabase db,
   Iterable<int> ids,
 ) async {
@@ -271,7 +274,7 @@ Future<Map<int, String>> merchantNames(
   final rows = await (db.select(db.merchants)
         ..where((t) => t.id.isIn(unique)))
       .get();
-  return {for (final row in rows) row.id: row.storeName};
+  return {for (final row in rows) row.id: row};
 }
 
 /// Input pembuatan makanan, sudah tervalidasi.
