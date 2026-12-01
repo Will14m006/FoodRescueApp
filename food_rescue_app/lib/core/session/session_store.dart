@@ -16,12 +16,19 @@ class StoredSession {
   final String email;
   final UserRole role;
 
+  /// Kontak & alamat ringkas. Bukan rahasia; hanya supaya form checkout
+  /// terisi saat aplikasi dibuka tanpa jaringan.
+  final String? phone;
+  final String? address;
+
   const StoredSession({
     required this.token,
     required this.id,
     required this.name,
     required this.email,
     required this.role,
+    this.phone,
+    this.address,
   });
 
   factory StoredSession.fromUser(AuthUser user) => StoredSession(
@@ -30,6 +37,21 @@ class StoredSession {
         name: user.name,
         email: user.email,
         role: user.role,
+        phone: user.phone,
+        address: user.address,
+      );
+
+  /// Sesi disimpan dengan kontak & alamat supaya checkout tetap terisi
+  /// setelah aplikasi dibuka ulang — server tetap sumber kebenaran, ini hanya
+  /// untuk kenyamanan mengisi form.
+  AuthUser toUser() => AuthUser(
+        id: id,
+        name: name,
+        email: email,
+        role: role,
+        token: token,
+        phone: phone,
+        address: address,
       );
 }
 
@@ -62,6 +84,8 @@ class SessionStore {
         name: json['name'] as String? ?? 'Pengguna',
         email: json['email'] as String? ?? '',
         role: UserRole.fromName(json['role'] as String?),
+        phone: json['phone'] as String?,
+        address: json['address'] as String?,
       );
     } on FormatException {
       // Data rusak/korup: anggap belum login, jangan crash saat start.
@@ -78,6 +102,8 @@ class SessionStore {
         'name': session.name,
         'email': session.email,
         'role': session.role.name,
+        'phone': ?session.phone,
+        'address': ?session.address,
       }),
     );
   }

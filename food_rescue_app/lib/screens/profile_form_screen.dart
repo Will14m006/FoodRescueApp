@@ -31,6 +31,7 @@ class _ProfileFormScreenState extends ConsumerState<ProfileFormScreen> {
   late final TextEditingController _name;
   late final TextEditingController _email;
   late final TextEditingController _phone;
+  late final TextEditingController _address;
 
   @override
   void initState() {
@@ -39,6 +40,7 @@ class _ProfileFormScreenState extends ConsumerState<ProfileFormScreen> {
     _name = TextEditingController(text: user?.name ?? '');
     _email = TextEditingController(text: user?.email ?? '');
     _phone = TextEditingController(text: user?.phone ?? '');
+    _address = TextEditingController(text: user?.address ?? '');
   }
 
   @override
@@ -46,6 +48,7 @@ class _ProfileFormScreenState extends ConsumerState<ProfileFormScreen> {
     _name.dispose();
     _email.dispose();
     _phone.dispose();
+    _address.dispose();
     super.dispose();
   }
 
@@ -63,6 +66,7 @@ class _ProfileFormScreenState extends ConsumerState<ProfileFormScreen> {
           name: _name.text,
           email: _email.text,
           phone: _phone.text.trim(),
+          address: _address.text.trim(),
         );
   }
 
@@ -169,6 +173,21 @@ class _ProfileFormScreenState extends ConsumerState<ProfileFormScreen> {
                         Text(
                           'Nomor telepon dipakai merchant/pembeli untuk '
                           'menghubungi saat pengambilan. Boleh dikosongkan.',
+                          style: AppTextStyles.caption,
+                        ),
+                        const SizedBox(height: AppSpacing.lg),
+                        AppTextField(
+                          label: 'Alamat (untuk pesanan antar)',
+                          hint: 'Jl. Melati 12, Depok',
+                          controller: _address,
+                          maxLines: 2,
+                          textCapitalization: TextCapitalization.sentences,
+                          textInputAction: TextInputAction.newline,
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        Text(
+                          'Dipakai sebagai alamat awal saat memilih '
+                          '"Diantar" di checkout. Boleh diubah saat memesan.',
                           style: AppTextStyles.caption,
                         ),
                         const SizedBox(height: AppSpacing.md),

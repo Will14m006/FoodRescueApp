@@ -292,14 +292,17 @@ void main() {
           .controller
           .text;
 
-      // Tiga field: nama, email, nomor telepon (opsional).
-      expect(find.byType(EditableText), findsNWidgets(3));
+      // Empat field: nama, email, telepon, alamat (opsional).
+      expect(find.byType(EditableText), findsNWidgets(4));
       expect(textAt(0), 'William She');
       expect(textAt(1), 'william@test.com');
       expect(textAt(2), '');
+      expect(textAt(3), '');
 
       // Kosongkan email -> validasi menolak, tidak ada request.
       await tester.enterText(find.byType(TextFormField).at(1), '');
+      await tester.ensureVisible(find.text('Simpan Perubahan'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Simpan Perubahan'));
       await tester.pumpAndSettle();
 
@@ -327,6 +330,8 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.enterText(find.byType(TextFormField).at(0), 'Budi Santoso');
+      await tester.ensureVisible(find.text('Simpan Perubahan'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Simpan Perubahan'));
       await tester.pumpAndSettle();
 

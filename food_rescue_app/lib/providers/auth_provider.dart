@@ -42,13 +42,7 @@ class AuthNotifier extends AsyncNotifier<AuthUser?> {
       // Backend belum jalan saat aplikasi dibuka: tetap pakai sesi lokal
       // supaya UI tidak terasa "logout sendiri". Request berikutnya akan
       // memunculkan error jaringan yang jelas.
-      return AuthUser(
-        id: stored.id,
-        name: stored.name,
-        email: stored.email,
-        role: stored.role,
-        token: stored.token,
-      );
+      return stored.toUser();
     }
   }
 
