@@ -166,46 +166,53 @@ class _ScopeBar extends ConsumerWidget {
           borderRadius: BorderRadius.circular(AppRadius.md),
           border: Border.all(color: AppColors.outline),
         ),
-        child: Row(
-          children: [
-            const Icon(
-              Icons.storefront_rounded,
-              size: 18,
-              color: AppColors.primaryDark,
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Text('Tampilkan', style: AppTextStyles.caption),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: DropdownButtonHideUnderline(
-                child: DropdownButton<int?>(
-                  isExpanded: true,
-                  isDense: true,
-                  value: scope,
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                  hint: const Text('Semua toko'),
-                  items: [
-                    const DropdownMenuItem<int?>(
-                      value: null,
-                      child: Text('Semua toko'),
-                    ),
-                    for (final store in stores)
-                      DropdownMenuItem<int?>(
-                        value: store.merchantId,
-                        child: Text(
-                          store.storeName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+        // Tinggi dipatok: menu dropdown mewarisi font tema, dan teks toko
+        // yang besar membuat bar ini setinggi beberapa baris.
+        child: SizedBox(
+          height: 44,
+          child: Row(
+            children: [
+              const Icon(
+                Icons.storefront_rounded,
+                size: 18,
+                color: AppColors.primaryDark,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Text('Tampilkan', style: AppTextStyles.caption),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<int?>(
+                    isExpanded: true,
+                    isDense: true,
+                    value: scope,
+                    style: AppTextStyles.bodyStrong.copyWith(fontSize: 13),
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    hint: const Text('Semua toko'),
+                    // Menu sengaja pakai font tema yang sama, ukuran wajar.
+                    items: [
+                      const DropdownMenuItem<int?>(
+                        value: null,
+                        child: Text('Semua toko'),
                       ),
-                  ],
-                  onChanged: (value) {
-                    ref.read(adminScopeProvider.notifier).state = value;
-                  },
+                      for (final store in stores)
+                        DropdownMenuItem<int?>(
+                          value: store.merchantId,
+                          child: Text(
+                            store.storeName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                    ],
+                    onChanged: (value) {
+                      ref.read(adminScopeProvider.notifier).state = value;
+                    },
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

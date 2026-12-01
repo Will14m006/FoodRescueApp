@@ -56,9 +56,12 @@ class _AdminUsersTabState extends ConsumerState<AdminUsersTab> {
           ),
           child: TextField(
             controller: _searchController,
+            style: AppTextStyles.body,
             decoration: InputDecoration(
               hintText: 'Cari nama atau email...',
+              isDense: true,
               prefixIcon: const Icon(Icons.search_rounded, size: 20),
+              prefixIconConstraints: const BoxConstraints(minWidth: 40),
               suffixIcon: _searchController.text.isEmpty
                   ? null
                   : IconButton(

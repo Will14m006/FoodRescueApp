@@ -134,11 +134,14 @@ class _Header extends ConsumerWidget {
           const SizedBox(height: AppSpacing.md + 4),
           Text(
             storeName ?? 'Lengkapi profil toko',
-            style: AppTextStyles.display.copyWith(
+            // Ukuran headline, bukan display: nama toko panjang tidak boleh
+            // mendorong header menjadi setengah layar.
+            style: AppTextStyles.headline.copyWith(
               color: AppColors.textOnPrimary,
-              fontSize: 24,
               height: 1.3,
             ),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
           ),
           const SizedBox(height: AppSpacing.sm + 2),
           Row(
