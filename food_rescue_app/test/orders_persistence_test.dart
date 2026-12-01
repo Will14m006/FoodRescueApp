@@ -39,6 +39,26 @@ void main() {
       expect(restored?.role, UserRole.buyer);
     });
 
+    test('telepon & alamat ikut tersimpan', () async {
+      await SessionStore().write(
+        StoredSession.fromUser(
+          const AuthUser(
+            id: 8,
+            name: 'Ani',
+            email: 'ani@foodrescue.id',
+            role: UserRole.buyer,
+            token: 'token-ani',
+            phone: '081234567890',
+            address: 'Jl. Melati 12, Depok',
+          ),
+        ),
+      );
+
+      final restored = (await SessionStore().read())!.toUser();
+      expect(restored.phone, '081234567890');
+      expect(restored.address, 'Jl. Melati 12, Depok');
+    });
+
     test('logout menghapus sesi', () async {
       final store = SessionStore();
       await store.write(StoredSession.fromUser(_user));
