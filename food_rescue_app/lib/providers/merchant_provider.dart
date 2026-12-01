@@ -18,7 +18,11 @@ class MerchantProfileNotifier extends AsyncNotifier<MerchantProfile?> {
     return ref.read(merchantRepositoryProvider).profile(token: user.token);
   }
 
-  Future<void> saveProfile(String storeName) async {
+  Future<void> saveProfile(
+    String storeName, {
+    String? address,
+    int? deliveryFee,
+  }) async {
     final user = ref.read(currentUserProvider);
     if (user == null) return;
 
@@ -27,6 +31,8 @@ class MerchantProfileNotifier extends AsyncNotifier<MerchantProfile?> {
       () => ref.read(merchantRepositoryProvider).saveProfile(
             token: user.token,
             storeName: storeName,
+            address: address,
+            deliveryFee: deliveryFee,
           ),
     );
   }

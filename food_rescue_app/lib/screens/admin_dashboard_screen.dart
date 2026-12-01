@@ -13,6 +13,7 @@ import '../widgets/circle_icon_button.dart';
 import '../widgets/responsive_body.dart';
 import 'admin/admin_foods_tab.dart';
 import 'admin/admin_orders_tab.dart';
+import 'admin/admin_promos_tab.dart';
 import 'admin/admin_users_tab.dart';
 
 /// Dashboard admin: angka sistem, daftar user, katalog lintas toko, pesanan.
@@ -26,7 +27,7 @@ class AdminDashboardScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return DefaultTabController(
-      length: 3,
+      length: 4,
       child: Scaffold(
         backgroundColor: AppColors.background,
         bottomNavigationBar: const RoleDock(active: DockTab.home),
@@ -41,6 +42,7 @@ class AdminDashboardScreen extends ConsumerWidget {
                   Tab(text: 'Pengguna'),
                   Tab(text: 'Makanan'),
                   Tab(text: 'Pesanan'),
+                  Tab(text: 'Promo'),
                 ],
               ),
               const Expanded(
@@ -51,6 +53,7 @@ class AdminDashboardScreen extends ConsumerWidget {
                       AdminUsersTab(),
                       AdminFoodsTab(),
                       AdminOrdersTab(),
+                      AdminPromosTab(),
                     ],
                   ),
                 ),

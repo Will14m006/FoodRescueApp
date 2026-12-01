@@ -1,5 +1,53 @@
 import '../core/network/api_exception.dart';
 
+/// Satu baris di dalam pesanan, dari `items` di JSON pesanan.
+class OrderItem {
+  final int foodId;
+  final String foodName;
+  final int quantity;
+  final int unitPrice;
+  final int lineTotal;
+
+  const OrderItem({
+    required this.foodId,
+    required this.foodName,
+    required this.quantity,
+    required this.unitPrice,
+    required this.lineTotal,
+  });
+
+  factory OrderItem.fromJson(Map<String, dynamic> json) {
+    final quantity = json['quantity'];
+    final unitPrice = json['unitPrice'];
+    if (quantity is! int || unitPrice is! int) {
+      throw const ApiException('Rincian pesanan tidak valid.');
+    }
+    return OrderItem(
+      foodId: json['foodId'] as int? ?? 0,
+      foodName: (json['foodName'] as String?)?.trim().isNotEmpty == true
+          ? json['foodName'] as String
+          : 'Makanan surplus',
+      quantity: quantity,
+      unitPrice: unitPrice,
+      lineTotal: json['lineTotal'] as int? ?? unitPrice * quantity,
+    );
+  }
+}
+
+/// Cara pengambilan pesanan.
+enum Fulfillment { pickup, delivery }
+
+extension FulfillmentX on Fulfillment {
+  String get jsonValue => name;
+
+  String get label => this == Fulfillment.pickup
+      ? 'Ambil di toko'
+      : 'Diantar (ongkir)';
+
+  static Fulfillment fromJsonValue(String? value) =>
+      value == 'delivery' ? Fulfillment.delivery : Fulfillment.pickup;
+}
+
 /// Status pesanan — harus sama dengan `OrderStatus` di backend.
 enum OrderStatus { pending, completed, cancelled }
 
@@ -59,15 +107,27 @@ class Order {
   final String? pickupCode;
   final int buyerId;
   final String buyerName;
+
+  /// Makanan pertama — dipakai kartu ringkas. Rincian lengkap ada di [items].
   final int foodId;
   final String surplusFoodName;
   final String merchantName;
+  final String? merchantAddress;
 
   /// Id toko. Dipakai admin untuk mengelompokkan pesanan per toko; 0 = tidak
   /// diketahui (cache dari versi lama).
   final int merchantId;
   final int quantity;
+  final int subtotal;
+  final int discount;
+  final int deliveryFee;
   final int totalPrice;
+  final Fulfillment fulfillment;
+  final String? deliveryAddress;
+  final String? note;
+  final String? promoTitle;
+  final bool isPaid;
+  final List<OrderItem> items;
   final OrderStatus status;
   final DateTime createdAt;
 
@@ -88,6 +148,16 @@ class Order {
     this.foodId = 0,
     this.merchantName = 'Mitra Food Rescue',
     this.merchantId = 0,
+    this.merchantAddress,
+    this.subtotal = 0,
+    this.discount = 0,
+    this.deliveryFee = 0,
+    this.fulfillment = Fulfillment.pickup,
+    this.deliveryAddress,
+    this.note,
+    this.promoTitle,
+    this.isPaid = false,
+    this.items = const [],
     this.proofPhoto,
     this.pickupCode,
   });
@@ -97,6 +167,8 @@ class Order {
     String? proofPhoto,
     String? buyerName,
     String? surplusFoodName,
+    Fulfillment? fulfillment,
+    bool? isPaid,
   }) {
     return Order(
       id: id,
@@ -107,6 +179,16 @@ class Order {
       surplusFoodName: surplusFoodName ?? this.surplusFoodName,
       merchantName: merchantName,
       merchantId: merchantId,
+      merchantAddress: merchantAddress,
+      subtotal: subtotal,
+      discount: discount,
+      deliveryFee: deliveryFee,
+      fulfillment: fulfillment ?? this.fulfillment,
+      deliveryAddress: deliveryAddress,
+      note: note,
+      promoTitle: promoTitle,
+      isPaid: isPaid ?? this.isPaid,
+      items: items,
       quantity: quantity,
       totalPrice: totalPrice,
       status: status ?? this.status,
@@ -138,6 +220,8 @@ class Order {
       throw const ApiException('Waktu pesanan tidak valid.');
     }
 
+    final rawItems = json['items'];
+
     return Order(
       id: id,
       pickupCode: pickupCode,
@@ -153,6 +237,21 @@ class Order {
           ? json['merchantName'] as String
           : 'Mitra Food Rescue',
       merchantId: json['merchantId'] as int? ?? 0,
+      merchantAddress: json['merchantAddress'] as String?,
+      subtotal: json['subtotal'] as int? ?? totalPrice,
+      discount: json['discount'] as int? ?? 0,
+      deliveryFee: json['deliveryFee'] as int? ?? 0,
+      fulfillment: FulfillmentX.fromJsonValue(json['fulfillment'] as String?),
+      deliveryAddress: json['deliveryAddress'] as String?,
+      note: json['note'] as String?,
+      promoTitle: json['promoTitle'] as String?,
+      isPaid: json['paymentStatus'] == 'paid',
+      items: rawItems is List
+          ? rawItems
+                .whereType<Map<String, dynamic>>()
+                .map(OrderItem.fromJson)
+                .toList()
+          : const [],
       quantity: quantity,
       totalPrice: totalPrice,
       status: OrderStatusX.fromJsonValue(json['status'] as String?),
@@ -170,6 +269,25 @@ class Order {
     'surplusFoodName': surplusFoodName,
     'merchantName': merchantName,
     'merchantId': merchantId,
+    'merchantAddress': merchantAddress,
+    'subtotal': subtotal,
+    'discount': discount,
+    'deliveryFee': deliveryFee,
+    'fulfillment': fulfillment.jsonValue,
+    'deliveryAddress': deliveryAddress,
+    'note': note,
+    'promoTitle': promoTitle,
+    'paymentStatus': isPaid ? 'paid' : 'unpaid',
+    'items': [
+      for (final item in items)
+        {
+          'foodId': item.foodId,
+          'foodName': item.foodName,
+          'quantity': item.quantity,
+          'unitPrice': item.unitPrice,
+          'lineTotal': item.lineTotal,
+        },
+    ],
     'quantity': quantity,
     'totalPrice': totalPrice,
     'status': status.jsonValue,

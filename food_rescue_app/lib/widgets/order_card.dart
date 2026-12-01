@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 
 import '../core/theme/app_colors.dart';
@@ -10,16 +8,18 @@ import '../models/order_model.dart';
 
 /// P9: satu widget card pesanan untuk Status Pesanan & Riwayat Pesanan.
 ///
-/// Sebelumnya dua layar punya card hampir identik (duplikasi ±60 baris).
-/// Bedanya hanya aksi opsional di bagian bawah.
+/// Bedanya hanya aksi opsional di bagian bawah. Rincian multi-item diringkas
+/// jadi satu baris ("3 porsi") supaya kartu tetap pendek.
 class OrderCard extends StatelessWidget {
-  /// Aksi Update (Sudah Pickup / Batalkan). Null = card read-only (riwayat).
+  /// Aksi Update (Selesai / Batalkan). Null = card read-only (riwayat).
   final Widget? actions;
   final Order order;
 
   const OrderCard({super.key, required this.order, this.actions});
 
   Color get _statusColor => Color(order.status.colorValue);
+
+  bool get _isDelivery => order.fulfillment == Fulfillment.delivery;
 
   @override
   Widget build(BuildContext context) {
@@ -40,12 +40,38 @@ class OrderCard extends StatelessWidget {
               'Atas nama: ${order.buyerName}  •  ${order.quantity} porsi',
               style: AppTextStyles.caption,
             ),
+            if (order.items.length > 1) ...[
+              const SizedBox(height: 4),
+              for (final item in order.items)
+                Text(
+                  '${item.quantity}× ${item.foodName}',
+                  style: AppTextStyles.caption.copyWith(fontSize: 11.5),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+            ],
             const SizedBox(height: AppSpacing.xs + 2),
             _buildPriceRow(),
-            // P10 fix #3: bukti pengambilan bisa dilihat lagi setelah pickup.
-            if (order.proofPhoto != null) ...[
-              const SizedBox(height: AppSpacing.sm),
-              _ProofThumb(base64Photo: order.proofPhoto!),
+            if (_isDelivery && order.deliveryAddress != null) ...[
+              const SizedBox(height: 4),
+              Text(
+                'Antar ke: ${order.deliveryAddress}',
+                style: AppTextStyles.caption.copyWith(fontSize: 11.5),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+            if (order.note != null) ...[
+              const SizedBox(height: 4),
+              Text(
+                'Catatan: ${order.note}',
+                style: AppTextStyles.caption.copyWith(
+                  fontSize: 11.5,
+                  fontStyle: FontStyle.italic,
+                ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
             ],
             if (actions != null) ...[
               const SizedBox(height: AppSpacing.md),
@@ -97,7 +123,7 @@ class OrderCard extends StatelessWidget {
         Flexible(
           child: order.pickupCode == null
               ? Text(
-                  'Kode ditunjukkan pembeli',
+                  _isDelivery ? 'Diantar' : 'Ambil di toko',
                   style: AppTextStyles.caption.copyWith(
                     color: AppColors.textHint,
                     fontSize: 11,
@@ -121,44 +147,6 @@ class OrderCard extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
-        ),
-      ],
-    );
-  }
-}
-
-/// Thumbnail bukti pengambilan (P10 fix #3).
-///
-/// Foto disimpan sebagai base64 supaya tidak butuh file eksternal.
-class _ProofThumb extends StatelessWidget {
-  final String base64Photo;
-
-  const _ProofThumb({required this.base64Photo});
-
-  @override
-  Widget build(BuildContext context) {
-    final bytes = base64Decode(base64Photo);
-
-    return Row(
-      children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(AppRadius.sm),
-          child: Image.memory(
-            bytes,
-            width: 44,
-            height: 44,
-            fit: BoxFit.cover,
-            errorBuilder: (context, error, stack) => const Icon(
-              Icons.broken_image_outlined,
-              size: 20,
-              color: AppColors.textHint,
-            ),
-          ),
-        ),
-        const SizedBox(width: AppSpacing.sm),
-        Text(
-          'Bukti pengambilan',
-          style: AppTextStyles.caption.copyWith(fontSize: 11),
         ),
       ],
     );

@@ -3,13 +3,15 @@ import '../core/network/api_exception.dart';
 import 'auth_repository.dart' show AuthUser;
 
 abstract class ProfileRepository {
-  /// Kirim nama, email, dan nomor telepon baru. Server mengembalikan user
-  /// terbaru. `phone` null = tidak diubah, string kosong = dihapus.
+  /// Kirim nama, email, nomor telepon, dan alamat baru. Server mengembalikan
+  /// user terbaru. `phone`/`address` null = tidak diubah, string kosong =
+  /// dihapus.
   Future<AuthUser> updateProfile({
     required AuthUser current,
     required String name,
     required String email,
     String? phone,
+    String? address,
   });
 }
 
@@ -27,12 +29,18 @@ class ApiProfileRepository implements ProfileRepository {
     required String name,
     required String email,
     String? phone,
+    String? address,
   }) async {
     final body = await api.request(
       method: 'PATCH',
       path: '/auth/me',
       token: current.token,
-      body: {'name': name.trim(), 'email': email.trim(), 'phone': ?phone},
+      body: {
+        'name': name.trim(),
+        'email': email.trim(),
+        'phone': ?phone,
+        'address': ?address,
+      },
     );
 
     final user = body['user'];

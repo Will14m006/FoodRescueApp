@@ -59,6 +59,7 @@ class FakeAuthRepository implements AuthRepository {
     String? name,
     String? email,
     String? phone,
+    String? address,
   }) async => user;
 }
 

@@ -5,8 +5,15 @@ import '../models/surplus_food_model.dart';
 class MerchantProfile {
   final int id;
   final String storeName;
+  final String? address;
+  final int deliveryFee;
 
-  const MerchantProfile({required this.id, required this.storeName});
+  const MerchantProfile({
+    required this.id,
+    required this.storeName,
+    this.address,
+    this.deliveryFee = 0,
+  });
 
   factory MerchantProfile.fromJson(Map<String, dynamic> json) {
     final id = json['id'];
@@ -14,7 +21,14 @@ class MerchantProfile {
     if (id is! int || storeName is! String || storeName.trim().isEmpty) {
       throw const ApiException('Profil toko tidak valid.');
     }
-    return MerchantProfile(id: id, storeName: storeName.trim());
+    return MerchantProfile(
+      id: id,
+      storeName: storeName.trim(),
+      address: (json['address'] as String?)?.trim().isNotEmpty == true
+          ? (json['address'] as String).trim()
+          : null,
+      deliveryFee: json['deliveryFee'] as int? ?? 0,
+    );
   }
 }
 
@@ -68,10 +82,12 @@ class MerchantStats {
 abstract class MerchantRepository {
   Future<MerchantProfile?> profile({required String token});
 
-  /// Buat atau ubah nama toko (`PUT /merchants/me`).
+  /// Buat atau ubah profil toko (`PUT /merchants/me`).
   Future<MerchantProfile> saveProfile({
     required String token,
     required String storeName,
+    String? address,
+    int? deliveryFee,
   });
 
   /// Semua makanan toko sendiri, termasuk yang nonaktif/kuota 0.
@@ -154,12 +170,18 @@ class ApiMerchantRepository implements MerchantRepository {
   Future<MerchantProfile> saveProfile({
     required String token,
     required String storeName,
+    String? address,
+    int? deliveryFee,
   }) async {
     final body = await api.request(
       method: 'PUT',
       path: '/merchants/me',
       token: token,
-      body: {'storeName': storeName},
+      body: {
+        'storeName': storeName,
+        'address': ?address,
+        'deliveryFee': ?deliveryFee,
+      },
     );
     return MerchantProfile.fromJson(body['merchant'] as Map<String, dynamic>);
   }

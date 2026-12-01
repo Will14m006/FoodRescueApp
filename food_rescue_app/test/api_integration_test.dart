@@ -1,4 +1,4 @@
-// P6: Unit test Integrasi API & Model — kini menembak backend sendiri.
+// P6: Unit test Integrasi API & Model ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â kini menembak backend sendiri.
 //
 // Minimal 6 skenario yang diminta:
 //   1. model valid
@@ -272,7 +272,7 @@ void main() {
   // ============================================================
   // POST pesanan (harga dihitung server)
   // ============================================================
-  test('POST sukses: hanya foodId + quantity yang dikirim', () async {
+  test('POST sukses: hanya items yang dikirim (harga dari server)', () async {
     final repo = ApiOrderRepository(
       api: _api(MockClient((request) async {
         expect(request.method, 'POST');
@@ -280,7 +280,9 @@ void main() {
         expect(request.headers['Authorization'], 'Bearer token-abc');
 
         final body = jsonDecode(request.body) as Map<String, dynamic>;
-        expect(body, {'foodId': 16, 'quantity': 2});
+        expect(body, {'items': [
+          {'foodId': 16, 'quantity': 2},
+        ], 'fulfillment': 'pickup'});
         // Klien tidak boleh mengirim totalPrice/unitPrice.
         expect(body.containsKey('totalPrice'), isFalse);
 
@@ -290,8 +292,7 @@ void main() {
 
     final order = await repo.createOrder(
       token: 'token-abc',
-      foodId: 16,
-      quantity: 2,
+      items: [CheckoutLine(foodId: 16, quantity: 2)],
     );
 
     expect(order.id, 42);
@@ -312,7 +313,7 @@ void main() {
     );
 
     await expectLater(
-      repo.createOrder(token: 'token-abc', foodId: 16, quantity: 99),
+      repo.createOrder(token: 'token-abc', items: [CheckoutLine(foodId: 16, quantity: 99)]),
       throwsA(
         isA<ApiException>()
             .having((e) => e.message, 'message', 'Sisa porsi tidak mencukupi.')

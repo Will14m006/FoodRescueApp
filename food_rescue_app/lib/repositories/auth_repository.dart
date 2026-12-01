@@ -15,6 +15,9 @@ class AuthUser {
   /// saat pick-up.
   final String? phone;
 
+  /// Alamat default (dipakai untuk delivery). Null = belum diisi.
+  final String? address;
+
   const AuthUser({
     required this.id,
     required this.name,
@@ -22,6 +25,7 @@ class AuthUser {
     required this.role,
     required this.token,
     this.phone,
+    this.address,
   });
 
   AuthUser copyWith({
@@ -29,6 +33,7 @@ class AuthUser {
     String? email,
     String? token,
     String? phone,
+    String? address,
   }) {
     return AuthUser(
       id: id,
@@ -37,6 +42,7 @@ class AuthUser {
       role: role,
       token: token ?? this.token,
       phone: phone ?? this.phone,
+      address: address ?? this.address,
     );
   }
 
@@ -64,6 +70,7 @@ class AuthUser {
       role: UserRole.fromName(json['role'] as String?),
       token: token,
       phone: json['phone'] as String?,
+      address: json['address'] as String?,
     );
   }
 }
@@ -89,12 +96,13 @@ abstract class AuthRepository {
     required String newPassword,
   });
 
-  /// Ubah nama, email, dan nomor telepon sendiri.
+  /// Ubah nama, email, nomor telepon, dan alamat sendiri.
   Future<AuthUser> updateProfile({
     required String token,
     String? name,
     String? email,
     String? phone,
+    String? address,
   });
 }
 
@@ -180,6 +188,7 @@ class ApiAuthRepository implements AuthRepository {
     String? name,
     String? email,
     String? phone,
+    String? address,
   }) async {
     final body = await api.request(
       method: 'PATCH',
@@ -189,6 +198,7 @@ class ApiAuthRepository implements AuthRepository {
         if (name != null) 'name': name.trim(),
         if (email != null) 'email': email.trim(),
         'phone': ?phone,
+        'address': ?address,
       },
     );
     final user = body['user'];

@@ -357,6 +357,7 @@ class _FakeProfileRepo implements ProfileRepository {
     required String name,
     required String email,
     String? phone,
+    String? address,
   }) async {
     return AuthUser(
       id: current.id,
@@ -365,6 +366,7 @@ class _FakeProfileRepo implements ProfileRepository {
       role: current.role,
       token: current.token,
       phone: phone ?? current.phone,
+      address: address ?? current.address,
     );
   }
 }

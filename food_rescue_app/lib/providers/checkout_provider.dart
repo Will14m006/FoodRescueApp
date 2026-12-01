@@ -1,0 +1,128 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../models/order_model.dart';
+import '../repositories/order_repository.dart';
+import 'auth_provider.dart';
+import 'cart_provider.dart';
+import 'orders_provider.dart';
+
+/// Pilihan di halaman checkout. Dimulai dari default: pickup, tanpa promo.
+class CheckoutState {
+  final Fulfillment fulfillment;
+  final int? promoId;
+  final String? address;
+  final String? note;
+
+  const CheckoutState({
+    this.fulfillment = Fulfillment.pickup,
+    this.promoId,
+    this.address,
+    this.note,
+  });
+
+  CheckoutState copyWith({
+    Fulfillment? fulfillment,
+    Object? promoId = _unset,
+    String? address,
+    String? note,
+  }) {
+    return CheckoutState(
+      fulfillment: fulfillment ?? this.fulfillment,
+      promoId: identical(promoId, _unset) ? this.promoId : promoId as int?,
+      address: address ?? this.address,
+      note: note ?? this.note,
+    );
+  }
+
+  static const _unset = Object();
+}
+
+final checkoutStateProvider = StateProvider<CheckoutState>(
+  (ref) => const CheckoutState(),
+);
+
+/// Estimasi harga dari server. Dihitung ulang setiap kali keranjang,
+/// fulfillment, atau promo berubah — klien tidak pernah menghitung total.
+final checkoutEstimateProvider = FutureProvider<OrderEstimate>((ref) async {
+  final user = ref.watch(currentUserProvider);
+  final lines = ref.watch(cartProvider);
+  final state = ref.watch(checkoutStateProvider);
+
+  if (user == null) {
+    throw StateError('Kamu harus login untuk checkout.');
+  }
+  if (lines.isEmpty) {
+    throw StateError('Keranjang kosong.');
+  }
+
+  return ref.read(orderRepositoryProvider).estimate(
+        token: user.token,
+        items: [
+          for (final line in lines)
+            CheckoutLine(foodId: line.food.id, quantity: line.quantity),
+        ],
+        fulfillment: state.fulfillment,
+        deliveryAddress: state.address,
+        promoId: state.promoId,
+      );
+});
+
+/// Membuat pesanan dari isi keranjang.
+class CheckoutNotifier extends AsyncNotifier<Order?> {
+  @override
+  Order? build() => null;
+
+  Future<void> submit() async {
+    final user = ref.read(currentUserProvider);
+    if (user == null) {
+      throw StateError('Kamu harus login untuk memesan.');
+    }
+
+    final lines = ref.read(cartProvider);
+    final form = ref.read(checkoutStateProvider);
+    if (lines.isEmpty) {
+      throw StateError('Keranjang kosong.');
+    }
+
+    state = const AsyncLoading();
+    state = await AsyncValue.guard(
+      () => ref.read(orderRepositoryProvider).createOrder(
+            token: user.token,
+            items: [
+              for (final line in lines)
+                CheckoutLine(foodId: line.food.id, quantity: line.quantity),
+            ],
+            fulfillment: form.fulfillment,
+            deliveryAddress: form.address,
+            note: form.note,
+            promoId: form.promoId,
+          ),
+    );
+
+    final order = state.valueOrNull;
+    if (order == null) return;
+
+    // Keranjang dikosongkan oleh halaman checkout setelah pembayaran selesai,
+    // supaya layar checkout tidak berubah jadi "keranjang kosong" di tengah
+    // proses bayar.
+    ref.invalidate(ordersProvider);
+  }
+
+  /// Simulasi pelunasan QRIS, lalu segarkan pesanan di tab Pesanan.
+  Future<void> pay(int orderId) async {
+    final user = ref.read(currentUserProvider);
+    if (user == null) return;
+
+    final updated = await ref
+        .read(orderRepositoryProvider)
+        .pay(token: user.token, orderId: orderId);
+
+    ref.invalidate(ordersProvider);
+    state = AsyncData(updated);
+  }
+
+  void reset() => state = const AsyncData(null);
+}
+
+final checkoutProvider =
+    AsyncNotifierProvider<CheckoutNotifier, Order?>(CheckoutNotifier.new);

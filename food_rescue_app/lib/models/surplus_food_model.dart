@@ -21,6 +21,12 @@ class SurplusFood {
   final int id;
   final int merchantId;
   final String merchantName;
+
+  /// Alamat toko (null = belum diisi merchant). Ditampilkan di checkout.
+  final String? merchantAddress;
+
+  /// Ongkir tetap toko. 0 = toko belum melayani antar.
+  final int deliveryFee;
   final String name;
   final String description;
   final int originalPrice;
@@ -45,6 +51,8 @@ class SurplusFood {
     required this.quota,
     required this.pickupWindow,
     this.merchantId = 0,
+    this.merchantAddress,
+    this.deliveryFee = 0,
     this.isActive = true,
     this.category = FoodCategory.main,
     this.emoji = '🍽️',
@@ -92,6 +100,11 @@ class SurplusFood {
           (json['merchantName'] as String?)?.trim().isNotEmpty == true
               ? json['merchantName'] as String
               : 'Mitra Food Rescue',
+      merchantAddress:
+          (json['merchantAddress'] as String?)?.trim().isNotEmpty == true
+              ? (json['merchantAddress'] as String).trim()
+              : null,
+      deliveryFee: json['deliveryFee'] as int? ?? 0,
       name: name.trim(),
       description: (json['description'] as String?)?.trim().isNotEmpty == true
           ? (json['description'] as String).trim()
@@ -117,6 +130,8 @@ class SurplusFood {
       id: id,
       merchantId: merchantId,
       merchantName: merchantName,
+      merchantAddress: merchantAddress,
+      deliveryFee: deliveryFee,
       name: name,
       description: description,
       originalPrice: originalPrice,

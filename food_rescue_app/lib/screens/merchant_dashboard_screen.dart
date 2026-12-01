@@ -200,6 +200,46 @@ class _MerchantBody extends ConsumerWidget {
             error: (error, stack) => _ErrorCard(message: error.toString()),
             data: (stats) => _StatsGrid(stats: stats),
           ),
+          const SizedBox(height: AppSpacing.sm),
+          Row(
+            children: [
+              const Icon(
+                Icons.place_outlined,
+                size: 15,
+                color: AppColors.textHint,
+              ),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Text(
+                  '${profile.address ?? 'Alamat toko belum diisi'}  •  '
+                  'Ongkir ${profile.deliveryFee == 0 ? 'belum aktif' : Formatters.rupiah(profile.deliveryFee)}',
+                  style: AppTextStyles.caption.copyWith(fontSize: 11.5),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              TextButton(
+                onPressed: () => showModalBottomSheet<void>(
+                  context: context,
+                  isScrollControlled: true,
+                  builder: (sheetContext) => Padding(
+                    padding: EdgeInsets.only(
+                      bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
+                    ),
+                    child: SingleChildScrollView(
+                      child: _SetupStoreForm(
+                        onSaved: () {
+                          Navigator.pop(sheetContext);
+                          ref.invalidate(merchantProfileProvider);
+                        },
+                      ),
+                    ),
+                  ),
+                ),
+                child: const Text('Edit'),
+              ),
+            ],
+          ),
           const SizedBox(height: AppSpacing.xl),
           _SectionTitle(
             title: 'Perlu diverifikasi',
@@ -958,10 +998,25 @@ class _SetupStoreForm extends ConsumerStatefulWidget {
 
 class _SetupStoreFormState extends ConsumerState<_SetupStoreForm> {
   final _controller = TextEditingController();
+  final _addressController = TextEditingController();
+  final _feeController = TextEditingController(text: '0');
+
+  @override
+  void initState() {
+    super.initState();
+    final profile = ref.read(merchantProfileProvider).valueOrNull;
+    if (profile != null) {
+      _controller.text = profile.storeName;
+      _addressController.text = profile.address ?? '';
+      _feeController.text = '${profile.deliveryFee}';
+    }
+  }
 
   @override
   void dispose() {
     _controller.dispose();
+    _addressController.dispose();
+    _feeController.dispose();
     super.dispose();
   }
 
@@ -974,10 +1029,10 @@ class _SetupStoreFormState extends ConsumerState<_SetupStoreForm> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Buat profil toko', style: AppTextStyles.headline),
+          Text('Profil toko', style: AppTextStyles.headline),
           const SizedBox(height: AppSpacing.xs),
           Text(
-            'Nama toko tampil di katalog pembeli. Bisa diubah kapan saja.',
+            'Nama, alamat, dan ongkir tampil di checkout pembeli.',
             style: AppTextStyles.body,
           ),
           const SizedBox(height: AppSpacing.xl),
@@ -987,6 +1042,27 @@ class _SetupStoreFormState extends ConsumerState<_SetupStoreForm> {
             decoration: const InputDecoration(
               labelText: 'Nama toko',
               hintText: 'Warung Bu Siti',
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          TextField(
+            controller: _addressController,
+            minLines: 2,
+            maxLines: 3,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: const InputDecoration(
+              labelText: 'Alamat toko',
+              hintText: 'Jl. Melati 12, Depok',
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          TextField(
+            controller: _feeController,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(
+              labelText: 'Ongkir tetap (Rp)',
+              hintText: '0',
+              helperText: 'Isi 0 kalau toko tidak melayani pengantaran.',
             ),
           ),
           if (state.hasError) ...[
@@ -1009,12 +1085,23 @@ class _SetupStoreFormState extends ConsumerState<_SetupStoreForm> {
                       );
                       return;
                     }
+                    final fee = int.tryParse(_feeController.text.trim()) ?? 0;
+                    if (fee < 0) {
+                      AppFeedback.error(context, 'Ongkir tidak boleh negatif.');
+                      return;
+                    }
                     await ref
                         .read(merchantProfileProvider.notifier)
-                        .saveProfile(name);
+                        .saveProfile(
+                          name,
+                          address: _addressController.text.trim().isEmpty
+                              ? null
+                              : _addressController.text.trim(),
+                          deliveryFee: fee,
+                        );
                     if (!context.mounted) return;
                     if (ref.read(merchantProfileProvider).hasError) return;
-                    AppFeedback.success(context, 'Toko "$name" dibuat.');
+                    AppFeedback.success(context, 'Profil toko disimpan.');
                     widget.onSaved();
                   },
             child: Text(state.isLoading ? 'Menyimpan...' : 'Simpan'),

@@ -1,10 +1,8 @@
-﻿// Integration test: alur lengkap dari katalog sampai status pesanan.
+// Integration test: alur lengkap katalog -> keranjang -> checkout -> QRIS.
 //
-// Mensimulasikan pemakaian nyata: sesi tersimpan -> dashboard pembeli ->
-// pilih makanan -> pesan -> kode pick-up muncul -> status pesanan -> lampirkan
-// bukti foto. Semua jaringan diganti fake in-memory.
-
-import 'dart:typed_data';
+// Mensimulasikan pemakaian nyata dengan jaringan palsu: sesi dipulihkan,
+// pembeli menambah makanan ke keranjang, checkout, lalu "membayar" QRIS.
+// Semua angka berasal dari repository (server), bukan dari layar.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,31 +10,12 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:food_rescue_app/main.dart';
 import 'package:food_rescue_app/models/order_model.dart';
-import 'package:food_rescue_app/providers/camera_provider.dart';
 import 'package:food_rescue_app/providers/catalog_provider.dart';
 import 'package:food_rescue_app/providers/orders_provider.dart';
 import 'package:food_rescue_app/repositories/order_repository.dart';
 import 'package:food_rescue_app/repositories/surplus_food_repository.dart';
 
 import 'support/fakes.dart';
-
-/// PNG 1x1 asli agar `Image.memory` bisa decode.
-class _FakeCameraRepo implements CameraRepository {
-  static final _png = Uint8List.fromList([
-    0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, //
-    0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
-    0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
-    0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4,
-    0x89, 0x00, 0x00, 0x00, 0x0A, 0x49, 0x44, 0x41,
-    0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
-    0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00,
-    0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE,
-    0x42, 0x60, 0x82,
-  ]);
-
-  @override
-  Future<CameraResult> takePhoto() async => CameraResult(bytes: _png);
-}
 
 Future<void> _pumpApp(WidgetTester tester, FakeOrderRepository orders) async {
   tester.view.physicalSize = const Size(800, 1600);
@@ -54,7 +33,6 @@ Future<void> _pumpApp(WidgetTester tester, FakeOrderRepository orders) async {
           ),
         ),
         orderRepositoryProvider.overrideWithValue(orders),
-        cameraRepositoryProvider.overrideWithValue(_FakeCameraRepo()),
       ],
       child: const FoodRescueApp(),
     ),
@@ -63,89 +41,77 @@ Future<void> _pumpApp(WidgetTester tester, FakeOrderRepository orders) async {
 }
 
 void main() {
-  testWidgets('alur lengkap: pesan -> kode pick-up -> status -> bukti foto',
+  testWidgets('alur: katalog -> keranjang -> checkout -> QRIS lunas',
       (WidgetTester tester) async {
     final repo = FakeOrderRepository(delay: const Duration(milliseconds: 10));
     await _pumpApp(tester, repo);
 
-    // 1. Dashboard pembeli tampil (sesi dipulihkan, tanpa layar login).
+    // 1. Dashboard pembeli tampil (sesi dipulihkan).
     expect(find.text('SELAMATKAN MAKANAN'), findsOneWidget);
 
-    // 2. Pilih makanan pertama.
+    // 2. Buka detail makanan lalu tambahkan ke keranjang.
     await tester.tap(find.byIcon(Icons.add_rounded).first);
     await tester.pumpAndSettle();
+    expect(find.text('Detail Makanan'), findsOneWidget);
 
-    // 3. Isi jumlah lalu pesan (nama tidak ditanyakan lagi).
-    await tester.enterText(find.byType(TextFormField).at(0), '2');
-    await tester.scrollUntilVisible(
-      find.text('Pesan Sekarang'),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.tap(find.text('Pesan Sekarang'));
+    await tester.tap(find.text('Tambah ke Keranjang'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Konfirmasi Pesanan'), findsOneWidget);
-    await tester.tap(find.text('Ya, Pesan'));
+    // 3. Buka keranjang dari dock.
+    await tester.tap(find.byIcon(Icons.shopping_cart_outlined));
     await tester.pumpAndSettle();
+    expect(find.text('Keranjang'), findsWidgets);
+    expect(find.text('Lanjut ke Checkout'), findsOneWidget);
 
-    // 4. Kode pick-up dari server tampil.
-    expect(find.textContaining('Pesanan Berhasil'), findsOneWidget);
-    expect(find.textContaining('RESCUE-'), findsWidgets);
+    // 4. Checkout menampilkan rincian & alamat toko dari server.
+    await tester.tap(find.text('Lanjut ke Checkout'));
+    await tester.pumpAndSettle();
+    expect(find.text('Detail pesanan'), findsOneWidget);
+    expect(find.text('Ambil di toko'), findsWidgets);
+    expect(find.text('Mitra Food Rescue'), findsNothing);
+
+    // 5. Pesan lalu bayar QRIS (simulasi).
+    await tester.tap(find.text('Pesan & Bayar QRIS'));
+    await tester.pumpAndSettle();
+    expect(find.text('Bayar dengan QRIS'), findsOneWidget);
     expect(repo.createCalls, 1);
-    expect(repo.lastQuantity, 2);
 
-    // 5. Kembali ke katalog.
-    await tester.tap(find.text('Kembali ke Katalog'));
+    await tester.tap(find.text('Saya sudah bayar'));
     await tester.pumpAndSettle();
 
-    // 6. Buka Status Pesanan.
-    await tester.tap(find.byIcon(Icons.receipt_long_rounded));
-    await tester.pumpAndSettle();
-
+    // 6. Pesanan berjalan muncul di tab Pesanan dan sudah lunas.
     expect(find.text('Status Pesanan'), findsOneWidget);
-    expect(find.text('Paket Roti Sisa Hari Ini'), findsOneWidget);
     expect(find.text('MENUNGGU'), findsOneWidget);
-    // Pembeli tidak punya tombol selesai, itu hak merchant.
-    expect(find.text('Verifikasi & Selesai'), findsNothing);
-    expect(find.text('Bukti Pickup'), findsOneWidget);
-    expect(find.text('Batalkan'), findsOneWidget);
+    expect(find.text('Sudah dibayar'), findsOneWidget);
+    expect(find.text('Bukti Pickup'), findsNothing);
 
-    // 7. Lampirkan bukti foto: status TIDAK berubah jadi selesai.
-    await tester.tap(find.text('Bukti Pickup'));
-    await tester.pumpAndSettle();
-    expect(find.text('Bukti Pengambilan'), findsOneWidget);
+    final orders = await repo.fetchOrders(token: testUser.token);
+    expect(orders.single.isPaid, isTrue);
+    expect(orders.single.items, hasLength(1));
+  });
 
-    await tester.tap(find.text('Ambil Foto'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Konfirmasi'));
-    await tester.pumpAndSettle();
+  testWidgets('tab Riwayat kosong selama pesanan masih berjalan',
+      (WidgetTester tester) async {
+    final repo = FakeOrderRepository(delay: Duration.zero);
+    await _pumpApp(tester, repo);
 
-    expect(find.text('MENUNGGU'), findsOneWidget);
-    expect(find.text('SELESAI'), findsNothing);
+    await repo.createOrder(
+      token: testUser.token,
+      items: const [CheckoutLine(foodId: 1, quantity: 1)],
+    );
 
-    // 8. Riwayat pesanan read-only menampilkan pesanan yang sama.
-    await tester.tap(find.byIcon(Icons.arrow_back_rounded));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Profil'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Riwayat Pesanan'));
+    await tester.tap(find.byIcon(Icons.history_rounded).last);
     await tester.pumpAndSettle();
 
     expect(find.text('Riwayat Pesanan'), findsOneWidget);
-    expect(find.text('Paket Roti Sisa Hari Ini'), findsOneWidget);
-
-    // 9. Server tetap sumber kebenaran: pesanan masih pending.
-    expect((await repo.fetchOrders(token: testUser.token)).single.status,
-        OrderStatus.pending);
+    expect(find.text('Belum Ada Riwayat'), findsOneWidget);
   });
 
   test('merchant menyelesaikan pesanan hanya dengan kode yang benar', () async {
     final repo = FakeOrderRepository(delay: Duration.zero);
     final order = await repo.createOrder(
       token: testUser.token,
-      foodId: 1,
-      quantity: 1,
+      items: const [CheckoutLine(foodId: 1, quantity: 1)],
     );
 
     final wrong = await repo
@@ -171,8 +137,7 @@ void main() {
     final repo = FakeOrderRepository(delay: Duration.zero);
     final order = await repo.createOrder(
       token: testUser.token,
-      foodId: 1,
-      quantity: 3,
+      items: const [CheckoutLine(foodId: 1, quantity: 3)],
     );
 
     final cancelled = await repo.cancel(
@@ -187,13 +152,11 @@ void main() {
     final repo = FakeOrderRepository(delay: Duration.zero);
     final first = await repo.createOrder(
       token: testUser.token,
-      foodId: 1,
-      quantity: 1,
+      items: const [CheckoutLine(foodId: 1, quantity: 1)],
     );
     final second = await repo.createOrder(
       token: testUser.token,
-      foodId: 2,
-      quantity: 1,
+      items: const [CheckoutLine(foodId: 2, quantity: 1)],
     );
 
     final orders = await repo.fetchOrders(token: testUser.token);
@@ -201,4 +164,3 @@ void main() {
     expect(orders.map((o) => o.id), [second.id, first.id]);
   });
 }
-

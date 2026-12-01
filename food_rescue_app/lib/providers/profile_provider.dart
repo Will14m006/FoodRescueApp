@@ -17,6 +17,7 @@ class ProfileUpdateNotifier extends AsyncNotifier<AuthUser?> {
     required String name,
     required String email,
     String? phone,
+    String? address,
   }) async {
     state = const AsyncLoading();
     state = await AsyncValue.guard(
@@ -27,6 +28,7 @@ class ProfileUpdateNotifier extends AsyncNotifier<AuthUser?> {
             name: name,
             email: email,
             phone: phone,
+            address: address,
           ),
     );
   }

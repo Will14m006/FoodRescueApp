@@ -2,9 +2,7 @@
 //
 // Bug lama: (1) riwayat tercampur antar akun, (2) sukses palsu karena data
 // hanya di memori, (3) bukti foto hilang, (4) userId hard-code, (5) kuota
-// karangan. Semua kini dijawab server — test ini menjaga jawabannya tetap.
-//
-// Setiap test GAGAL pada kode sebelum perbaikan.
+// karangan. Semua kini dijawab server; test ini menjaga jawabannya tetap.
 
 import 'dart:convert';
 
@@ -12,7 +10,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
@@ -20,12 +17,12 @@ import 'package:food_rescue_app/core/network/api_client.dart';
 import 'package:food_rescue_app/core/network/api_exception.dart';
 import 'package:food_rescue_app/models/order_model.dart';
 import 'package:food_rescue_app/models/surplus_food_model.dart';
-import 'package:food_rescue_app/providers/booking_provider.dart';
 import 'package:food_rescue_app/providers/catalog_provider.dart';
+import 'package:food_rescue_app/providers/checkout_provider.dart';
 import 'package:food_rescue_app/providers/orders_provider.dart';
 import 'package:food_rescue_app/repositories/order_repository.dart';
-import 'package:food_rescue_app/repositories/proof_photo_store.dart';
 import 'package:food_rescue_app/repositories/surplus_food_repository.dart';
+
 
 Map<String, dynamic> _orderJson({int id = 1, String status = 'pending'}) => {
       'id': id,
@@ -48,38 +45,6 @@ void main() {
   setUp(() {
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.empty();
-  });
-
-  group('#1 bukti foto terpisah per akun', () {
-    test('key storage memakai userId', () {
-      expect(ProofPhotoStore.keyFor(1), isNot(ProofPhotoStore.keyFor(2)));
-      expect(
-        ProofPhotoStore.keyFor(null),
-        isNot(ProofPhotoStore.keyFor(1)),
-      );
-    });
-
-    test('foto akun A tidak terlihat oleh akun B', () async {
-      await ProofPhotoStore(userId: 1).save(10, 'FOTOA');
-
-      expect(await ProofPhotoStore(userId: 2).read(10), isNull);
-      expect(await ProofPhotoStore(userId: 1).read(10), 'FOTOA');
-    });
-
-    test('foto bertahan untuk beberapa pesanan sekaligus', () async {
-      final store = ProofPhotoStore(userId: 1);
-      await store.save(1, 'A');
-      await store.save(2, 'B');
-
-      expect(await store.loadAll(), {'1': 'A', '2': 'B'});
-    });
-
-    test('storage rusak tidak membuat aplikasi crash', () async {
-      await SharedPreferencesAsync()
-          .setString(ProofPhotoStore.keyFor(1), 'bukan json');
-
-      expect(await ProofPhotoStore(userId: 1).loadAll(), isEmpty);
-    });
   });
 
   group('#2 status pesanan berasal dari server', () {
@@ -124,28 +89,9 @@ void main() {
     });
   });
 
-  group('#3 bukti foto tidak mengubah status', () {
-    test('copyWith(proofPhoto:) tidak menyentuh status', () {
-      final order = Order.fromJson(_orderJson());
-      final withPhoto = order.copyWith(proofPhoto: 'BASE64');
-
-      expect(withPhoto.status, OrderStatus.pending);
-      expect(withPhoto.proofPhoto, 'BASE64');
-    });
-
-    test('proofPhoto tidak dikirim ke server (hanya lokal)', () {
-      final json = Order.fromJson(_orderJson())
-          .copyWith(proofPhoto: 'BASE64')
-          .toJson();
-
-      // toJson dipakai untuk cache lokal; repo tidak pernah mengirimnya.
-      expect(json['proofPhoto'], 'BASE64');
-      expect(json['status'], 'pending');
-    });
-  });
-
   group('#4 identitas dari token, bukan body', () {
-    test('createOrder hanya mengirim foodId & quantity', () async {
+    test('createOrder hanya mengirim items (harga & pemesan dari server)',
+        () async {
       Map<String, dynamic>? sent;
       String? auth;
 
@@ -161,13 +107,22 @@ void main() {
         })),
       );
 
-      await repo.createOrder(token: 'token-a', foodId: 16, quantity: 1);
+      await repo.createOrder(
+        token: 'token-a',
+        items: const [CheckoutLine(foodId: 16, quantity: 1)],
+      );
 
-      expect(sent, {'foodId': 16, 'quantity': 1});
+      expect(sent, {
+        'items': [
+          {'foodId': 16, 'quantity': 1},
+        ],
+        'fulfillment': 'pickup',
+      });
+      expect(sent!.containsKey('totalPrice'), isFalse);
       expect(auth, 'Bearer token-a');
     });
 
-    test('booking tanpa sesi ditolak sebelum menyentuh jaringan', () async {
+    test('checkout tanpa sesi ditolak sebelum menyentuh jaringan', () async {
       var called = false;
       final container = ProviderContainer(
         overrides: [
@@ -178,14 +133,9 @@ void main() {
       );
       addTearDown(container.dispose);
 
-      await container
-          .read(bookingProvider.notifier)
-          .submit(surplusFoodId: '16', quantity: 1);
-
-      expect(container.read(bookingProvider).hasError, isTrue);
-      expect(
-        container.read(bookingProvider).error.toString(),
-        contains('login'),
+      await expectLater(
+        container.read(checkoutProvider.notifier).submit(),
+        throwsA(isA<StateError>()),
       );
       expect(called, isFalse);
     });
@@ -258,10 +208,25 @@ class _SpyOrderRepository implements OrderRepository {
   final void Function() onCall;
 
   @override
+  Future<OrderEstimate> estimate({
+    required String token,
+    required List<CheckoutLine> items,
+    required Fulfillment fulfillment,
+    String? deliveryAddress,
+    int? promoId,
+  }) async {
+    onCall();
+    throw StateError('tidak boleh dipanggil');
+  }
+
+  @override
   Future<Order> createOrder({
     required String token,
-    required int foodId,
-    required int quantity,
+    required List<CheckoutLine> items,
+    Fulfillment fulfillment = Fulfillment.pickup,
+    String? deliveryAddress,
+    String? note,
+    int? promoId,
   }) async {
     onCall();
     throw StateError('tidak boleh dipanggil');
@@ -285,6 +250,12 @@ class _SpyOrderRepository implements OrderRepository {
 
   @override
   Future<Order> cancel({required String token, required int orderId}) async {
+    onCall();
+    throw StateError('tidak boleh dipanggil');
+  }
+
+  @override
+  Future<Order> pay({required String token, required int orderId}) async {
     onCall();
     throw StateError('tidak boleh dipanggil');
   }

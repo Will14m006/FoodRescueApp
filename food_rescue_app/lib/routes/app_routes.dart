@@ -3,6 +3,8 @@ class AppRoutes {
   static const String home = '/home';
   static const String dashboard = '/dashboard';
   static const String booking = '/booking';
+  static const String cart = '/cart';
+  static const String checkout = '/checkout';
   static const String orderStatus = '/order-status';
   static const String orders = '/orders';
   static const String profile = '/profile';

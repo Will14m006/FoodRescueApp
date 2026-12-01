@@ -6,6 +6,7 @@ import '../core/theme/app_text_styles.dart';
 import '../models/order_model.dart';
 import '../models/user_role.dart';
 import '../providers/auth_provider.dart';
+import '../providers/cart_provider.dart';
 import '../providers/orders_provider.dart';
 import '../routes/app_routes.dart';
 
@@ -33,7 +34,7 @@ class DockItem {
 
 /// Tab dock yang mungkin aktif. Dipakai, bukan indeks angka, supaya jumlah
 /// tab per peran boleh berbeda (admin hanya 3) tanpa salah sorot.
-enum DockTab { home, orders, history, users, profile }
+enum DockTab { home, cart, orders, history, users, profile }
 
 /// Dock navigasi bawah **sesuai peran**. Satu sumber kebenaran untuk semua
 /// layar: daftar tab pembeli/merchant/admin berbeda, tapi bentuknya sama.
@@ -56,6 +57,7 @@ class RoleDock extends ConsumerWidget {
             ?.where((o) => o.status == OrderStatus.pending)
             .length ??
         0;
+    final cartCount = ref.watch(cartCountProvider);
 
     final items = switch (role) {
       UserRole.buyer => [
@@ -65,6 +67,14 @@ class RoleDock extends ConsumerWidget {
           'Katalog',
           DockTab.home,
           () => _popTo(context),
+        ),
+        _item(
+          Icons.shopping_cart_outlined,
+          Icons.shopping_cart_rounded,
+          'Keranjang',
+          DockTab.cart,
+          () => _push(context, AppRoutes.cart, DockTab.cart),
+          badge: cartCount,
         ),
         _item(
           Icons.receipt_long_outlined,
@@ -82,7 +92,10 @@ class RoleDock extends ConsumerWidget {
           Icons.history_rounded,
           'Riwayat',
           DockTab.history,
-          () => _push(context, AppRoutes.orders, DockTab.history),
+          () {
+            ref.read(ordersProvider.notifier).refresh();
+            _push(context, AppRoutes.orders, DockTab.history);
+          },
         ),
         _item(
           Icons.person_outline_rounded,

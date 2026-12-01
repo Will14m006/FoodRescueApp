@@ -12,16 +12,18 @@ import '../widgets/empty_state_view.dart';
 import '../widgets/order_card.dart';
 import '../widgets/responsive_body.dart';
 
-/// P5: Riwayat Pesanan — read-only.
+/// P5: Riwayat Pesanan — read-only, **hanya pesanan yang sudah selesai/batal**.
 ///
-/// Layar ini HANYA menampilkan data dari local storage. Tidak ada aksi ubah
-/// status atau hapus; aksi Update ada di Status Pesanan.
+/// Tab Pesanan hanya menampilkan yang masih berjalan; pesanan yang sudah
+/// selesai pindah ke sini supaya dua tab itu tidak menampilkan hal yang sama.
+/// Tidak ada aksi ubah status atau hapus di layar ini.
 class OrdersScreen extends ConsumerWidget {
   const OrdersScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ordersAsync = ref.watch(ordersProvider);
+    final finished = ref.watch(finishedOrdersProvider);
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -44,12 +46,14 @@ class OrdersScreen extends ConsumerWidget {
                     actionLabel: 'Coba Lagi',
                     onAction: () => ref.read(ordersProvider.notifier).refresh(),
                   ),
-                  data: (orders) {
-                    if (orders.isEmpty) {
+                  data: (_) {
+                    if (finished.isEmpty) {
                       return EmptyStateView(
                         emoji: '🧾',
                         title: 'Belum Ada Riwayat',
-                        message: 'Riwayat pesanan kamu akan muncul di sini dan tersimpan permanen di perangkat.',
+                        message:
+                            'Pesanan yang sudah selesai atau dibatalkan akan '
+                            'muncul di sini.',
                         actionLabel: 'Lihat Status Pesanan',
                         onAction: () =>
                             Navigator.pushNamed(context, AppRoutes.orderStatus),
@@ -63,12 +67,12 @@ class OrdersScreen extends ConsumerWidget {
                         AppSpacing.xl,
                         AppSpacing.xxl + 40,
                       ),
-                      itemCount: orders.length,
+                      itemCount: finished.length,
                       separatorBuilder: (context, index) =>
                           const SizedBox(height: AppSpacing.md + 2),
                       // Tanpa `actions` -> card read-only.
                       itemBuilder: (context, index) =>
-                          OrderCard(order: orders[index]),
+                          OrderCard(order: finished[index]),
                     );
                   },
                 ),

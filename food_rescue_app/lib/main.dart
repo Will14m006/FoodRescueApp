@@ -12,9 +12,11 @@ import 'models/surplus_food_model.dart';
 import 'providers/auth_provider.dart';
 import 'routes/app_routes.dart';
 import 'screens/admin_dashboard_screen.dart';
-import 'screens/booking_screen.dart';
+import 'screens/cart_screen.dart';
 import 'screens/change_password_screen.dart';
+import 'screens/checkout_screen.dart';
 import 'screens/dashboard_screen.dart';
+import 'screens/food_detail_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/merchant_dashboard_screen.dart';
@@ -86,8 +88,10 @@ class FoodRescueApp extends StatelessWidget {
         // argumen route: SurplusFood yang dipilih pengguna di katalog.
         AppRoutes.booking: (context) {
           final food = ModalRoute.of(context)?.settings.arguments as SurplusFood;
-          return BookingScreen(food: food);
+          return FoodDetailScreen(food: food);
         },
+        AppRoutes.cart: (context) => const CartScreen(),
+        AppRoutes.checkout: (context) => const CheckoutScreen(),
         AppRoutes.profile: (context) => const ProfileScreen(),
         AppRoutes.profileEdit: (context) => const ProfileFormScreen(),
         AppRoutes.changePassword: (context) => const ChangePasswordScreen(),

@@ -1,9 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'dart:convert';
-import 'dart:typed_data';
-
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_spacing.dart';
 import '../core/theme/app_text_styles.dart';
@@ -16,17 +13,15 @@ import '../widgets/app_dock.dart';
 import '../widgets/circle_icon_button.dart';
 import '../widgets/empty_state_view.dart';
 import '../widgets/order_card.dart';
-import '../widgets/pickup_proof_dialog.dart';
 import '../widgets/responsive_body.dart';
 
-/// P7: Status Pesanan.
+/// P7: Status Pesanan — **hanya pesanan yang masih berjalan** (`pending`).
 ///
-/// Di layar ini pengguna melihat status pesanannya dan bisa melakukan aksi:
-/// - tandai sudah diambil (Update -> completed) **dengan bukti foto kamera**
-/// - batalkan pesanan (Update -> cancelled)
+/// Pesanan selesai/batal pindah ke tab Riwayat, supaya dua tab itu punya arti
+/// yang jelas dan tidak tumpang tindih.
 ///
-/// Aksi Update (CRUD) memang berada di sini, BUKAN di Riwayat Pesanan.
-/// Riwayat Pesanan sifatnya read-only (hanya lihat data tersimpan).
+/// Aksi Update (CRUD) memang berada di sini, BUKAN di Riwayat. Riwayat
+/// sifatnya read-only (hanya lihat data tersimpan).
 class OrderStatusScreen extends ConsumerWidget {
   const OrderStatusScreen({super.key});
 
@@ -34,6 +29,10 @@ class OrderStatusScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final ordersAsync = ref.watch(ordersProvider);
     final role = ref.watch(currentRoleProvider);
+    final isBuyer = role == UserRole.buyer;
+    final active = isBuyer
+        ? ref.watch(activeOrdersProvider)
+        : (ordersAsync.valueOrNull ?? const <Order>[]);
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -56,14 +55,16 @@ class OrderStatusScreen extends ConsumerWidget {
                     actionLabel: 'Coba Lagi',
                     onAction: () => ref.read(ordersProvider.notifier).refresh(),
                   ),
-                  data: (orders) {
-                    if (orders.isEmpty) {
+                  data: (_) {
+                    if (active.isEmpty) {
                       return EmptyStateView(
                         emoji: '📦',
-                        title: 'Belum Ada Pesanan',
-                        message: role == UserRole.merchant
-                            ? 'Pesanan dari pembeli akan muncul di sini.'
-                            : 'Pesanan yang kamu buat akan muncul di sini.',
+                        title: 'Tidak Ada Pesanan Berjalan',
+                        message: isBuyer
+                            ? 'Pesanan yang masih menunggu akan muncul di sini. '
+                                  'Yang sudah selesai ada di tab Riwayat.'
+                            : 'Pesanan dari pembeli yang perlu ditindak akan '
+                                  'muncul di sini.',
                       );
                     }
 
@@ -74,18 +75,18 @@ class OrderStatusScreen extends ConsumerWidget {
                         AppSpacing.xl,
                         AppSpacing.xxl + 40,
                       ),
-                      itemCount: orders.length,
+                      itemCount: active.length,
                       separatorBuilder: (context, index) =>
                           const SizedBox(height: AppSpacing.md + 2),
                       itemBuilder: (context, index) {
-                        final order = orders[index];
+                        final order = active[index];
                         final isActive = order.status == OrderStatus.pending;
 
                         return OrderCard(
                           order: order,
                           actions: !isActive
                               ? null
-                              : role == UserRole.buyer
+                              : isBuyer
                               ? _BuyerActions(order: order)
                               : _StaffActions(order: order),
                         );
@@ -152,7 +153,10 @@ class _StatusHeader extends StatelessWidget {
   }
 }
 
-/// Aksi untuk pembeli: lampirkan bukti foto (lokal), atau batalkan.
+/// Aksi untuk pembeli: batalkan pesanan yang masih berjalan.
+///
+/// Bukti Pickup sudah dihapus — pembeli tidak perlu mengunggah foto; kode
+/// pick-up tetap satu-satunya bukti yang diverifikasi merchant.
 ///
 /// Pembeli **tidak** menandai pesanan selesai — itu hak merchant yang
 /// memverifikasi kode. Server menolak `complete` dari token pembeli.
@@ -167,10 +171,15 @@ class _BuyerActions extends ConsumerWidget {
       children: [
         Expanded(
           child: _ActionButton(
-            icon: Icons.camera_alt_outlined,
-            label: 'Bukti Pickup',
-            color: AppColors.primary,
-            onTap: () => _attachProof(context, ref, order),
+            icon: Icons.storefront_rounded,
+            label: order.isPaid ? 'Sudah dibayar' : 'Belum dibayar',
+            color: order.isPaid ? AppColors.primary : AppColors.warning,
+            onTap: () => AppFeedback.info(
+              context,
+              order.isPaid
+                  ? 'Pembayaran QRIS sudah diterima.'
+                  : 'Bayar QRIS saat memesan lewat checkout.',
+            ),
           ),
         ),
         const SizedBox(width: AppSpacing.sm),
@@ -217,38 +226,6 @@ class _StaffActions extends ConsumerWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// Bukti foto pengambilan hanya untuk pembeli dan **tidak** mengubah status:
-/// status ditentukan merchant lewat kode pick-up.
-Future<void> _attachProof(
-  BuildContext context,
-  WidgetRef ref,
-  Order order,
-) async {
-  final photo = await showDialog<Uint8List>(
-    context: context,
-    builder: (dialogContext) => const PickupProofDialog(),
-  );
-  if (photo == null) return;
-
-  try {
-    await ref
-        .read(ordersProvider.notifier)
-        .attachProof(order.id, base64Encode(photo));
-  } on Exception catch (e) {
-    if (context.mounted) {
-      AppFeedback.error(context, 'Gagal menyimpan bukti: $e');
-    }
-    return;
-  }
-
-  if (context.mounted) {
-    AppFeedback.success(
-      context,
-      'Bukti tersimpan di perangkat. Tunjukkan kode ke merchant.',
     );
   }
 }
