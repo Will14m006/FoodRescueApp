@@ -95,4 +95,4 @@ cd food_rescue_app && flutter test
 | P8 | Layout adaptif, keyboard-safe, accessibility, feedback aksi | ✅ Selesai |
 | P9 | Test & refactor: hapus duplikasi code + pisah `ProfileForm`/`Validators`/`ProfileRepository` (70 test) | ✅ Selesai |
 | P10 | Runtime logging + perbaikan 5 issue hasil review + 12 issue untuk aplikasi rekan (84 test) | ✅ Selesai |
-| P12 | Risiko penyimpanan sensitif: token ke Keystore/Keychain, backup Android dimatikan (91 test) | ✅ Selesai |
+| P12 | Risiko penyimpanan sensitif: token ke Keystore/Keychain, backup Android dimatikan (92 test) | ✅ Selesai |

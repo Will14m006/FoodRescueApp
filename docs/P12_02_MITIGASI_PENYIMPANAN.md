@@ -13,7 +13,7 @@ Risiko yang ditutup: **token sesi + PII tersimpan plaintext di
 | `android:allowBackup` tidak diset → default `true` | `allowBackup="false"` + `dataExtractionRules` mengosongkan cloud-backup & device-transfer |
 | Sesama file bocor = akun diambil alih | Token butuh akses Keystore perangkat; backup tidak membawanya |
 
-Test: **91 lulus**, `flutter analyze` bersih.
+Test: **92 lulus**, `flutter analyze` bersih.
 
 ## 1 — Token dipisah ke penyimpanan terenkripsi
 
@@ -136,7 +136,7 @@ menyentuh plugin platform.
 
 ```
 flutter analyze  -> No issues found!
-flutter test     -> 00:12 +91: All tests passed!
+flutter test     -> 00:16 +92: All tests passed!
 flutter build web --release -> Built build/web
 XML manifest     -> OK (allowBackup=false, dataExtractionRules terpasang)
 XML rules        -> OK (3 exclude per domain)

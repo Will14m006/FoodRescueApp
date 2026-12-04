@@ -12,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
+import 'package:food_rescue_app/core/session/secret_vault.dart';
 import 'package:food_rescue_app/core/session/session_store.dart';
 import 'package:food_rescue_app/models/user_role.dart';
 import 'package:food_rescue_app/repositories/auth_repository.dart';
@@ -26,7 +27,7 @@ const _user = AuthUser(
   token: 'token-abc',
 );
 
-Future<SessionStore> _store([InMemorySecretVault? vault]) async =>
+Future<SessionStore> _store([SecretVault? vault]) async =>
     SessionStore(prefs: SharedPreferencesAsync(), vault: vault ?? InMemorySecretVault());
 
 void main() {
@@ -82,8 +83,7 @@ void main() {
       expect(await vault.read('food_rescue_token'), 'token-abc');
     });
 
-    test('sesi lama dengan token di JSON dimigrasikan ke vault', () async {
-      await SharedPreferencesAsync().setString(
+    test('sesi lama dengan token di JSON dimigrasikan ke vault', () async {      await SharedPreferencesAsync().setString(
         'food_rescue_session',
         '{"token":"token-lama","id":7,"name":"William",'
             '"email":"william@foodrescue.id","role":"buyer"}',
@@ -129,5 +129,36 @@ void main() {
 
       expect(await (await _store(vault)).read(), isNull);
     });
+
+    test('vault gagal ditulis: token lama tetap di JSON, tidak logout',
+        () async {
+      await SharedPreferencesAsync().setString(
+        'food_rescue_session',
+        '{"token":"token-lama","id":7,"name":"William",'
+            '"email":"william@foodrescue.id","role":"buyer"}',
+      );
+
+      final vault = _BrokenSecretVault();
+      final restored = await (await _store(vault)).read();
+
+      expect(restored?.token, 'token-lama');
+      // Migrasi dibatalkan: JSON masih memuat token untuk percobaan berikutnya.
+      final raw = await SharedPreferencesAsync().getString(
+        'food_rescue_session',
+      );
+      expect(raw, contains('token-lama'));
+    });
   });
+}
+
+/// Vault yang selalu gagal menulis — meniru Keystore rusak.
+class _BrokenSecretVault implements SecretVault {
+  @override
+  Future<String?> read(String key) async => null;
+
+  @override
+  Future<void> write(String key, String value) async {}
+
+  @override
+  Future<void> delete(String key) async {}
 }

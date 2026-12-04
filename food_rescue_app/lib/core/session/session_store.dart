@@ -95,12 +95,17 @@ class SessionStore {
 
     var token = await _vault.read(_tokenKey);
 
-    // Migrasi dari versi yang menyimpan token plaintext di JSON.
+    // Migrasi dari versi yang menyimpan token plaintext di JSON. JSON hanya
+    // dibersihkan setelah token benar-benar terbaca ulang dari vault —
+    // kalau tulis gagal (Keystore rusak), token lama tetap di tempatnya
+    // supaya pengguna tidak ter-logout tanpa sebab.
     final legacyToken = json['token'];
     if (token == null && legacyToken is String && legacyToken.isNotEmpty) {
       token = legacyToken;
       await _vault.write(_tokenKey, legacyToken);
-      await _stripLegacyToken(json);
+      if (await _vault.read(_tokenKey) == legacyToken) {
+        await _stripLegacyToken(json);
+      }
     }
 
     if (token == null || token.isEmpty) return null;
