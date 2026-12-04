@@ -127,6 +127,7 @@ menyentuh plugin platform.
 | Rotasi/revoke token server saat logout | Di luar lingkup P12 (butuh tabel token/denylist) |
 | Enkripsi PII (`name`, `email`, `phone`, `address`) di prefs | Sengaja tidak — bukan kredensial, dan enkripsi lokal tanpa kunci pengguna hanya menambah lapisan semu |
 | APK release diverifikasi ulang | **Tidak bisa di mesin ini**: NDK `28.2.13676358` tidak terpasang, jadi `flutter build apk` berhenti di konfigurasi sebelum kompilasi. Manifest & `data_extraction_rules` sudah divalidasi sebagai XML yang sah. |
+| Web production | `flutter_secure_storage` di web butuh **secure context** (HTTPS atau localhost). Di `http://` biasa vault gagal dan pengguna harus login ulang tiap sesi — bukan kebocoran, tapi perlu diingat saat deploy. |
 
 `minSdk` proyek = 24 (dari Flutter 3.47.5), di atas syarat
 `flutter_secure_storage` v11 (API 23).
