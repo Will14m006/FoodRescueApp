@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
+import 'package:food_rescue_app/core/session/secret_vault.dart';
 import 'package:food_rescue_app/core/session/session_store.dart';
 import 'package:food_rescue_app/models/user_role.dart';
 import 'package:food_rescue_app/providers/auth_provider.dart';
@@ -73,13 +74,33 @@ class FakeLocationRepository implements LocationRepository {
   Future<bool> openAppSettings() async => true;
 }
 
+/// Vault palsu: aman untuk test, tidak menyentuh Keychain/Keystore.
+class InMemorySecretVault implements SecretVault {
+  InMemorySecretVault([Map<String, String>? seed])
+      : _values = {...?seed};
+
+  final Map<String, String> _values;
+
+  @override
+  Future<String?> read(String key) async => _values[key];
+
+  @override
+  Future<void> write(String key, String value) async => _values[key] = value;
+
+  @override
+  Future<void> delete(String key) async => _values.remove(key);
+}
+
 /// Ganti platform SharedPreferences ke memori supaya `SessionStore` dan
 /// `ProofPhotoStore` tidak menyentuh disk. Kembalikan store yang sudah berisi
 /// sesi [user] (null = belum login).
 Future<SessionStore> useInMemorySession({AuthUser? user = testUser}) async {
   SharedPreferencesAsyncPlatform.instance =
       InMemorySharedPreferencesAsync.empty();
-  final store = SessionStore(prefs: SharedPreferencesAsync());
+  final store = SessionStore(
+    prefs: SharedPreferencesAsync(),
+    vault: InMemorySecretVault(),
+  );
 
   if (user != null) {
     await store.write(

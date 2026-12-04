@@ -6,9 +6,15 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- P12: sesi tidak boleh ikut backup otomatis (adb backup / Google Drive).
+         Token sudah pindah ke Keystore, tapi pref lain juga tidak perlu
+         dicadangkan lintas perangkat. -->
     <application
         android:label="food_rescue_app"
         android:name="${applicationName}"
+        android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher">
         <activity
             android:name=".MainActivity"

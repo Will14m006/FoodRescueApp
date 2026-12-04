@@ -54,6 +54,7 @@ dependencies:
   # P7 advanced features: lokasi (GPS) & kamera.
   geolocator: ^13.0.1
   image_picker: ^1.1.2
+  flutter_secure_storage: ^11.2.0
 
 dev_dependencies:
   flutter_test:

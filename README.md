@@ -42,6 +42,9 @@ jawab `ProfileForm` / `Validators` / `ProfileRepository`) ada di
 Dokumentasi P10 (runtime logging, perbaikan 5 issue hasil peer review, dan 12
 issue untuk aplikasi rekan) ada di [docs/P10_BUGFIX.md](./docs/P10_BUGFIX.md)
 serta [docs/P10_ISSUES_SPACE_SYNC.md](./docs/P10_ISSUES_SPACE_SYNC.md).
+Dokumentasi P12 (analisis risiko & mitigasi penyimpanan sensitif) ada di
+[docs/P12_01_IDENTIFIKASI_RISIKO.md](./docs/P12_01_IDENTIFIKASI_RISIKO.md)
+dan [docs/P12_02_MITIGASI_PENYIMPANAN.md](./docs/P12_02_MITIGASI_PENYIMPANAN.md).
 
 ## 📦 Instalasi & Menjalankan
 
@@ -92,3 +95,4 @@ cd food_rescue_app && flutter test
 | P8 | Layout adaptif, keyboard-safe, accessibility, feedback aksi | ✅ Selesai |
 | P9 | Test & refactor: hapus duplikasi code + pisah `ProfileForm`/`Validators`/`ProfileRepository` (70 test) | ✅ Selesai |
 | P10 | Runtime logging + perbaikan 5 issue hasil review + 12 issue untuk aplikasi rekan (84 test) | ✅ Selesai |
+| P12 | Risiko penyimpanan sensitif: token ke Keystore/Keychain, backup Android dimatikan (91 test) | ✅ Selesai |
