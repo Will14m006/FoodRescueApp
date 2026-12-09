@@ -84,10 +84,8 @@ class CartScreen extends ConsumerWidget {
                           ),
                           const SizedBox(height: AppSpacing.sm),
                           TextButton(
-                            onPressed: () {
-                              ref.read(cartProvider.notifier).clear();
-                              AppFeedback.info(context, 'Keranjang dikosongkan.');
-                            },
+                            onPressed: () =>
+                                _confirmClear(context, ref),
                             child: const Text('Kosongkan keranjang'),
                           ),
                         ],
@@ -101,8 +99,44 @@ class CartScreen extends ConsumerWidget {
   }
 }
 
-class _CartHeader extends StatelessWidget {
-  const _CartHeader();
+/// Konfirmasi sebelum mengosongkan keranjang.
+///
+/// P13: dulu satu tap langsung menghapus semua pilihan tanpa bisa di-undo —
+/// salah tap berarti menyusun ulang keranjang dari awal.
+Future<void> _confirmClear(BuildContext context, WidgetRef ref) async {
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+      ),
+      title: const Text('Kosongkan Keranjang'),
+      content: const Text(
+        'Semua makanan di keranjang akan dihapus. Lanjutkan?',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext, false),
+          child: const Text('Batal'),
+        ),
+        ElevatedButton(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.error,
+            foregroundColor: AppColors.textOnPrimary,
+          ),
+          onPressed: () => Navigator.pop(dialogContext, true),
+          child: const Text('Ya, Kosongkan'),
+        ),
+      ],
+    ),
+  );
+
+  if (confirmed != true || !context.mounted) return;
+  ref.read(cartProvider.notifier).clear();
+  AppFeedback.info(context, 'Keranjang dikosongkan.');
+}
+
+class _CartHeader extends StatelessWidget {  const _CartHeader();
 
   @override
   Widget build(BuildContext context) {

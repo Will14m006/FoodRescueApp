@@ -10,6 +10,7 @@ import '../widgets/app_dock.dart';
 import '../widgets/circle_icon_button.dart';
 import '../widgets/empty_state_view.dart';
 import '../widgets/order_card.dart';
+import '../widgets/order_detail_sheet.dart';
 import '../widgets/responsive_body.dart';
 
 /// P5: Riwayat Pesanan — read-only, **hanya pesanan yang sudah selesai/batal**.
@@ -71,8 +72,13 @@ class OrdersScreen extends ConsumerWidget {
                       separatorBuilder: (context, index) =>
                           const SizedBox(height: AppSpacing.md + 2),
                       // Tanpa `actions` -> card read-only.
-                      itemBuilder: (context, index) =>
-                          OrderCard(order: finished[index]),
+                      itemBuilder: (context, index) {
+                        final order = finished[index];
+                        return OrderCard(
+                          order: order,
+                          onTap: () => showOrderDetailSheet(context, order),
+                        );
+                      },
                     );
                   },
                 ),

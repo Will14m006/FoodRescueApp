@@ -53,7 +53,7 @@ Future<PromoResult> evaluatePromo(
     return PromoResult(
       0,
       reason:
-          'Minimal belanja Rp ${promo.minSpend} untuk memakai promo ini.',
+          'Minimal belanja ${_rupiah(promo.minSpend)} untuk memakai promo ini.',
     );
   }
 
@@ -120,8 +120,7 @@ Future<PromoResult> evaluatePromo(
   return PromoResult(discount, viaDelivery: promo.type == 'freeDelivery');
 }
 
-/// Promo yang **mungkin** dipakai pembeli untuk keranjang ini.
-///
+/// Promo yang **mungkin** dipakai pembeli untuk keranjang ini.///
 /// Promo yang gagal syarat tetap dikirim dengan `reason` supaya pembeli tahu
 /// kenapa tidak bisa dipilih — lebih jujur daripada disembunyikan.
 Future<List<Map<String, dynamic>>> availablePromos(
@@ -159,4 +158,16 @@ Future<List<Map<String, dynamic>>> availablePromos(
     });
   }
   return result;
+}
+
+/// "Rp 50.000" — dipakai di pesan alasan promo. Ditulis di sini supaya
+/// backend tidak bergantung pada `Formatters` milik aplikasi.
+String _rupiah(int value) {
+  final digits = value.abs().toString();
+  final buffer = StringBuffer();
+  for (var i = 0; i < digits.length; i++) {
+    if (i > 0 && (digits.length - i) % 3 == 0) buffer.write('.');
+    buffer.write(digits[i]);
+  }
+  return 'Rp ${value < 0 ? '-' : ''}$buffer';
 }

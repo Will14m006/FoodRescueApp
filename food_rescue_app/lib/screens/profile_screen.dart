@@ -73,7 +73,8 @@ class ProfileScreen extends ConsumerWidget {
       ),
       (
         'Apakah foto bukti pengambilan dikirim ke server?',
-        'Tidak. Foto hanya disimpan di perangkatmu sebagai pengingat pribadi.',
+        'Tidak ada foto bukti lagi. Pengambilan diverifikasi dengan kode '
+            'pick-up yang ditunjukkan ke kasir, jadi kamera tidak dibuka.',
       ),
     ];
 

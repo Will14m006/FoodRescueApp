@@ -13,6 +13,8 @@ import '../widgets/app_dock.dart';
 import '../widgets/circle_icon_button.dart';
 import '../widgets/empty_state_view.dart';
 import '../widgets/order_card.dart';
+import '../widgets/order_detail_sheet.dart';
+import '../widgets/qris_sheet.dart';
 import '../widgets/responsive_body.dart';
 
 /// P7: Status Pesanan — **hanya pesanan yang masih berjalan** (`pending`).
@@ -84,6 +86,7 @@ class OrderStatusScreen extends ConsumerWidget {
 
                         return OrderCard(
                           order: order,
+                          onTap: () => showOrderDetailSheet(context, order),
                           actions: !isActive
                               ? null
                               : isBuyer
@@ -153,7 +156,7 @@ class _StatusHeader extends StatelessWidget {
   }
 }
 
-/// Aksi untuk pembeli: batalkan pesanan yang masih berjalan.
+/// Aksi untuk pembeli: bayar pesanan yang belum lunas, atau batalkan.
 ///
 /// Bukti Pickup sudah dihapus — pembeli tidak perlu mengunggah foto; kode
 /// pick-up tetap satu-satunya bukti yang diverifikasi merchant.
@@ -165,21 +168,40 @@ class _BuyerActions extends ConsumerWidget {
 
   const _BuyerActions({required this.order});
 
+  /// P13: "bayar nanti" dari checkout dulu hanya pesan tanpa tombol. Sekarang
+  /// pembeli bisa membuka QRIS lagi dari sini selama pesanan masih MENUNGGU.
+  Future<void> _payNow(BuildContext context, WidgetRef ref) async {
+    final paid = await showQrisSheet(
+      context,
+      order: order,
+      onPay: () => ref.read(ordersProvider.notifier).pay(order.id),
+    );
+    if (paid == true && context.mounted) {
+      AppFeedback.success(context, 'Pembayaran berhasil (simulasi QRIS).');
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Row(
       children: [
         Expanded(
           child: _ActionButton(
-            icon: Icons.storefront_rounded,
-            label: order.isPaid ? 'Sudah dibayar' : 'Belum dibayar',
+            icon: order.isPaid
+                ? Icons.verified_rounded
+                : Icons.qr_code_2_rounded,
+            label: order.isPaid ? 'Sudah dibayar' : 'Bayar QRIS',
             color: order.isPaid ? AppColors.primary : AppColors.warning,
-            onTap: () => AppFeedback.info(
-              context,
-              order.isPaid
-                  ? 'Pembayaran QRIS sudah diterima.'
-                  : 'Bayar QRIS saat memesan lewat checkout.',
-            ),
+            onTap: () {
+              if (order.isPaid) {
+                AppFeedback.info(
+                  context,
+                  'Pembayaran QRIS sudah diterima.',
+                );
+                return;
+              }
+              _payNow(context, ref);
+            },
           ),
         ),
         const SizedBox(width: AppSpacing.sm),

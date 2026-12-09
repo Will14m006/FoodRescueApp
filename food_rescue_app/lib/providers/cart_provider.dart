@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/surplus_food_model.dart';
+import 'auth_provider.dart';
 
 /// Satu baris keranjang: makanan + jumlahnya.
 class CartLine {
@@ -20,9 +21,17 @@ class CartLine {
 ///
 /// Disimpan hanya di memori: keranjang yang hilang saat aplikasi ditutup
 /// lebih baik daripada keranjang basi berisi porsi yang sudah habis.
+///
+/// P13: keranjang di-reset saat **akun berganti**. Tanpa ini, logout lalu
+/// login sebagai orang lain di perangkat yang sama akan memperlihatkan isi
+/// keranjang pembeli sebelumnya. Kunci reset memakai `id` (bukan objek user)
+/// supaya mengedit profil tidak mengosongkan keranjang.
 class CartNotifier extends Notifier<List<CartLine>> {
   @override
-  List<CartLine> build() => const [];
+  List<CartLine> build() {
+    ref.watch(currentUserProvider.select((user) => user?.id));
+    return const [];
+  }
 
   /// Toko keranjang saat ini, null = kosong.
   int? get merchantId => state.isEmpty ? null : state.first.food.merchantId;

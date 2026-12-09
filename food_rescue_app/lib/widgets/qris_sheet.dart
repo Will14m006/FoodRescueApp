@@ -15,9 +15,14 @@ import '../providers/checkout_provider.dart';
 /// id pesanan, dan tombol "Saya sudah bayar" memanggil `POST /orders/<id>/pay`
 /// yang menandai pesanan lunas. Untuk Midtrans nanti, ganti [showQrisSheet]
 /// dengan halaman checkout gateway — skema pesanan tidak perlu berubah.
+///
+/// [onPay] menentukan notifier mana yang dipakai. Default = checkout (alur
+/// setelah membuat pesanan); halaman Status Pesanan mengirim notifier pesanan
+/// supaya "bayar nanti" benar-benar berfungsi, bukan cuma pesan.
 Future<bool?> showQrisSheet(
   BuildContext context, {
   required Order order,
+  Future<void> Function()? onPay,
 }) {
   return showModalBottomSheet<bool>(
     context: context,
@@ -25,14 +30,15 @@ Future<bool?> showQrisSheet(
     isDismissible: false,
     enableDrag: false,
     backgroundColor: Colors.transparent,
-    builder: (_) => _QrisSheet(order: order),
+    builder: (_) => _QrisSheet(order: order, onPay: onPay),
   );
 }
 
 class _QrisSheet extends ConsumerStatefulWidget {
-  const _QrisSheet({required this.order});
+  const _QrisSheet({required this.order, this.onPay});
 
   final Order order;
+  final Future<void> Function()? onPay;
 
   @override
   ConsumerState<_QrisSheet> createState() => _QrisSheetState();
@@ -44,7 +50,12 @@ class _QrisSheetState extends ConsumerState<_QrisSheet> {
   Future<void> _confirmPaid() async {
     setState(() => _saving = true);
     try {
-      await ref.read(checkoutProvider.notifier).pay(widget.order.id);
+      final pay = widget.onPay;
+      if (pay != null) {
+        await pay();
+      } else {
+        await ref.read(checkoutProvider.notifier).pay(widget.order.id);
+      }
       if (!mounted) return;
       Navigator.pop(context, true);
     } on Exception catch (e) {
@@ -184,7 +195,11 @@ class _QrisSheetState extends ConsumerState<_QrisSheet> {
                 onPressed: _saving
                     ? null
                     : () => Navigator.pop(context, false),
-                child: const Text('Bayar nanti di halaman pesanan'),
+                child: Text(
+                  widget.onPay == null
+                      ? 'Bayar nanti di halaman pesanan'
+                      : 'Nanti saja',
+                ),
               ),
             ],
           ),

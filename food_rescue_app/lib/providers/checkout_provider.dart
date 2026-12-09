@@ -20,17 +20,20 @@ class CheckoutState {
     this.note,
   });
 
+  /// Field nullable memakai penanda [_unset] supaya bisa **dikosongkan**.
+  /// Sebelumnya `address ?? this.address` membuat alamat lama tetap terpakai
+  /// walau pembeli menghapus isinya — pesanan pickup ikut membawa alamat basi.
   CheckoutState copyWith({
     Fulfillment? fulfillment,
     Object? promoId = _unset,
-    String? address,
-    String? note,
+    Object? address = _unset,
+    Object? note = _unset,
   }) {
     return CheckoutState(
       fulfillment: fulfillment ?? this.fulfillment,
       promoId: identical(promoId, _unset) ? this.promoId : promoId as int?,
-      address: address ?? this.address,
-      note: note ?? this.note,
+      address: identical(address, _unset) ? this.address : address as String?,
+      note: identical(note, _unset) ? this.note : note as String?,
     );
   }
 

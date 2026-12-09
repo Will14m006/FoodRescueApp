@@ -283,6 +283,9 @@ class FakeOrderRepository implements OrderRepository {
   /// Promo pada panggilan terakhir.
   int? lastPromoId;
 
+  /// Pesanan terakhir yang dilunasi (dipakai test).
+  int? lastPaidOrderId;
+
   @override
   Future<OrderEstimate> estimate({
     required String token,
@@ -416,6 +419,7 @@ class FakeOrderRepository implements OrderRepository {
     final index = _orders.indexWhere((o) => o.id == orderId);
     if (index < 0) throw const ApiException('Pesanan tidak ditemukan.');
 
+    lastPaidOrderId = orderId;
     final updated = _orders[index].copyWith(isPaid: true);
     _orders[index] = updated;
     return updated;

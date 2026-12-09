@@ -326,6 +326,35 @@ void main() {
       expect(order['promoId'], isNull);
     });
 
+    test('alasan promo memakai rupiah berformat, bukan angka mentah', () async {
+      await createPromo({
+        'title': 'Min 50rb',
+        'type': 'nominal',
+        'value': 5000,
+        'minSpend': 50000,
+      });
+
+      final (buyer, _, _) = await registerAndLogin(api);
+      final response = await api.request(
+        'POST',
+        '/orders/estimate',
+        token: buyer,
+        body: {
+          'items': [
+            {'foodId': foodId, 'quantity': 1},
+          ],
+        },
+      );
+      final estimate =
+          (await api.json(response))['estimate'] as Map<String, dynamic>;
+      final promos = (estimate['promos'] as List).cast<Map<String, dynamic>>();
+      final reason = promos.single['reason'] as String?;
+
+      // P13: dulu "Rp 50000" - pembeli melihat angka tanpa pemisah ribuan.
+      expect(reason, contains('Rp 50.000'));
+      expect(reason, isNot(contains('Rp 50000')));
+    });
+
     test('promo nonaktif tidak dipakai walau id dikirim', () async {
       final promo = await createPromo({
         'title': 'Nanti',

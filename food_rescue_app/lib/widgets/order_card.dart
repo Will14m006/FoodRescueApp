@@ -10,12 +10,17 @@ import '../models/order_model.dart';
 ///
 /// Bedanya hanya aksi opsional di bagian bawah. Rincian multi-item diringkas
 /// jadi satu baris ("3 porsi") supaya kartu tetap pendek.
+///
+/// P13: kartu bisa diketuk untuk melihat rincian lengkap ([onTap]) — dulu
+/// pembeli hanya melihat nama makanan pertama dan tidak bisa memastikan isi
+/// pesanannya.
 class OrderCard extends StatelessWidget {
   /// Aksi Update (Selesai / Batalkan). Null = card read-only (riwayat).
   final Widget? actions;
   final Order order;
+  final VoidCallback? onTap;
 
-  const OrderCard({super.key, required this.order, this.actions});
+  const OrderCard({super.key, required this.order, this.actions, this.onTap});
 
   Color get _statusColor => Color(order.status.colorValue);
 
@@ -23,7 +28,7 @@ class OrderCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final card = Container(
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(AppRadius.lg),
@@ -88,6 +93,19 @@ class OrderCard extends StatelessWidget {
             ],
           ],
         ),
+      ),
+    );
+
+    if (onTap == null) return card;
+
+    // Material + InkWell supaya ada ripple; GestureDetector tidak memberi
+    // umpan balik visual apa pun saat diketuk.
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        child: card,
       ),
     );
   }
