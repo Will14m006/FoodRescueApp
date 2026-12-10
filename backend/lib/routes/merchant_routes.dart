@@ -6,6 +6,7 @@ import '../auth/auth_middleware.dart';
 import '../auth/jwt_service.dart';
 import '../db/database.dart';
 import '../middleware/api_response.dart';
+import '../middleware/date_range.dart';
 import '../middleware/pagination.dart';
 import 'mappers.dart';
 
@@ -123,6 +124,11 @@ Router merchantRoutes({required AppDatabase db, required JwtService jwt}) {
           .get();
       final foodIds = foods.map((f) => f.id).toList();
 
+      // Rentang tanggal opsional: pendapatan/pesanan mengikuti periode; angka
+      // stok makanan tetap kondisi sekarang.
+      final range = readDateRange(request);
+      final timeScope = rangeScope(range, db.orders.createdAt);
+
       var total = 0;
       var pending = 0;
       var completed = 0;
@@ -132,7 +138,11 @@ Router merchantRoutes({required AppDatabase db, required JwtService jwt}) {
 
       if (foodIds.isNotEmpty) {
         final orders = await (db.select(db.orders)
-              ..where((t) => t.foodId.isIn(foodIds)))
+              ..where((t) => t.foodId.isIn(foodIds))
+              ..where((t) {
+                final scope = timeScope;
+                return scope ?? const Constant(true);
+              }))
             .get();
 
         for (final order in orders) {
@@ -169,6 +179,10 @@ Router merchantRoutes({required AppDatabase db, required JwtService jwt}) {
           'cancelled': cancelled,
           'revenue': revenue,
           'portionsSold': porsiTerjual,
+        },
+        'range': {
+          'from': range.from?.toIso8601String(),
+          'to': range.to?.toIso8601String(),
         },
         'generatedAt': DateTime.now().toUtc().toIso8601String(),
       });

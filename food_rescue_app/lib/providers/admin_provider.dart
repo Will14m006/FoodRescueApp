@@ -5,6 +5,7 @@ import '../models/surplus_food_model.dart';
 import '../models/user_role.dart';
 import '../repositories/admin_repository.dart';
 import 'auth_provider.dart';
+import 'date_range_provider.dart';
 
 final adminRepositoryProvider = Provider<AdminRepository>((ref) {
   return ApiAdminRepository(api: ref.watch(apiClientProvider));
@@ -18,9 +19,13 @@ final adminStatsProvider = FutureProvider<AdminStats>((ref) async {
   if (user == null || user.role != UserRole.admin) {
     throw StateError('Hanya admin yang bisa melihat statistik.');
   }
-  return ref
-      .read(adminRepositoryProvider)
-      .stats(token: user.token, merchantId: ref.watch(adminScopeProvider));
+  final range = ref.watch(adminRangeProvider);
+  return ref.read(adminRepositoryProvider).stats(
+        token: user.token,
+        merchantId: ref.watch(adminScopeProvider),
+        from: range.from,
+        to: range.to,
+      );
 });
 
 /// Daftar toko untuk filter dashboard: daftar toko diambil dari katalog
@@ -130,7 +135,12 @@ final adminOrdersProvider = FutureProvider<List<Order>>((ref) async {
   }
   return ref
       .read(adminRepositoryProvider)
-      .orders(token: user.token, status: ref.watch(adminOrderFilterProvider));
+      .orders(
+        token: user.token,
+        status: ref.watch(adminOrderFilterProvider),
+        from: ref.watch(adminRangeProvider).from,
+        to: ref.watch(adminRangeProvider).to,
+      );
 });
 
 /// Tangguhkan / aktifkan akun lalu segarkan daftar.

@@ -93,7 +93,13 @@ abstract class MerchantRepository {
   /// Semua makanan toko sendiri, termasuk yang nonaktif/kuota 0.
   Future<List<SurplusFood>> myFoods({required String token});
 
-  Future<MerchantStats> stats({required String token});
+  /// Ringkasan toko. [from]/[to] membatasi pesanan & pendapatan ke periode;
+  /// tanpa keduanya = seluruh riwayat.
+  Future<MerchantStats> stats({
+    required String token,
+    DateTime? from,
+    DateTime? to,
+  });
 
   Future<SurplusFood> createFood({
     required String token,
@@ -203,11 +209,19 @@ class ApiMerchantRepository implements MerchantRepository {
   }
 
   @override
-  Future<MerchantStats> stats({required String token}) async {
+  Future<MerchantStats> stats({
+    required String token,
+    DateTime? from,
+    DateTime? to,
+  }) async {
     final body = await api.request(
       method: 'GET',
       path: '/merchants/me/stats',
       token: token,
+      query: {
+        if (from != null) 'from': from.toUtc().toIso8601String(),
+        if (to != null) 'to': to.toUtc().toIso8601String(),
+      },
     );
     return MerchantStats.fromJson(body);
   }

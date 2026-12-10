@@ -6,6 +6,7 @@ import '../auth/auth_middleware.dart';
 import '../auth/jwt_service.dart';
 import '../db/database.dart';
 import '../middleware/api_response.dart';
+import '../middleware/date_range.dart';
 import '../orders/pickup_code.dart';
 import '../promos/promo_engine.dart';
 import 'mappers.dart';
@@ -152,6 +153,11 @@ Router orderRoutes({required AppDatabase db, required JwtService jwt}) {
       } else if (allowedFoodIds != null) {
         statement.where((t) => t.foodId.isIn(allowedFoodIds!));
       }
+
+      // Filter periode opsional, sama seperti statistik dashboard.
+      final range = readDateRange(request);
+      final timeScope = rangeScope(range, db.orders.createdAt);
+      if (timeScope != null) statement.where((_) => timeScope);
 
       final rows = await statement.get();
       final orders = <Map<String, dynamic>>[];

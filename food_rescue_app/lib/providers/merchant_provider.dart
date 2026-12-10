@@ -4,6 +4,7 @@ import '../models/surplus_food_model.dart';
 import '../repositories/merchant_repository.dart';
 import 'auth_provider.dart';
 import 'catalog_provider.dart';
+import 'date_range_provider.dart';
 
 final merchantRepositoryProvider = Provider<MerchantRepository>((ref) {
   return ApiMerchantRepository(api: ref.watch(apiClientProvider));
@@ -198,5 +199,10 @@ final merchantStatsProvider = FutureProvider<MerchantStats>((ref) async {
   if (user == null) {
     throw StateError('Belum login.');
   }
-  return ref.read(merchantRepositoryProvider).stats(token: user.token);
+  final range = ref.watch(merchantRangeProvider);
+  return ref.read(merchantRepositoryProvider).stats(
+        token: user.token,
+        from: range.from,
+        to: range.to,
+      );
 });

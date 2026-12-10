@@ -175,7 +175,14 @@ class AdminStoreSummary {
 }
 
 abstract class AdminRepository {
-  Future<AdminStats> stats({required String token, int? merchantId});
+  /// Statistik ringkas. [from]/[to] membatasi angka pesanan & pendapatan ke
+  /// periode tertentu; tanpa keduanya = seluruh riwayat.
+  Future<AdminStats> stats({
+    required String token,
+    int? merchantId,
+    DateTime? from,
+    DateTime? to,
+  });
   Future<List<AdminUser>> users({
     required String token,
     UserRole? role,
@@ -208,8 +215,13 @@ abstract class AdminRepository {
   /// Semua makanan lintas toko (termasuk nonaktif).
   Future<List<SurplusFood>> foods({required String token});
 
-  /// Semua pesanan lintas toko, opsional filter status.
-  Future<List<Order>> orders({required String token, OrderStatus? status});
+  /// Semua pesanan lintas toko, opsional filter status & periode.
+  Future<List<Order>> orders({
+    required String token,
+    OrderStatus? status,
+    DateTime? from,
+    DateTime? to,
+  });
 
   /// Ubah alamat/ongkir toko (`PATCH /admin/merchants/<id>`).
   Future<void> updateMerchant({
@@ -226,12 +238,21 @@ class ApiAdminRepository implements AdminRepository {
   final ApiClient api;
 
   @override
-  Future<AdminStats> stats({required String token, int? merchantId}) async {
+  Future<AdminStats> stats({
+    required String token,
+    int? merchantId,
+    DateTime? from,
+    DateTime? to,
+  }) async {
     final body = await api.request(
       method: 'GET',
       path: '/admin/stats',
       token: token,
-      query: {if (merchantId != null) 'merchantId': '$merchantId'},
+      query: {
+        if (merchantId != null) 'merchantId': '$merchantId',
+        if (from != null) 'from': from.toUtc().toIso8601String(),
+        if (to != null) 'to': to.toUtc().toIso8601String(),
+      },
     );
     return AdminStats.fromJson(body);
   }
@@ -345,12 +366,19 @@ class ApiAdminRepository implements AdminRepository {
   Future<List<Order>> orders({
     required String token,
     OrderStatus? status,
+    DateTime? from,
+    DateTime? to,
   }) async {
     final body = await api.request(
       method: 'GET',
       path: '/admin/orders',
       token: token,
-      query: {'limit': '200', if (status != null) 'status': status.jsonValue},
+      query: {
+        'limit': '200',
+        if (status != null) 'status': status.jsonValue,
+        if (from != null) 'from': from.toUtc().toIso8601String(),
+        if (to != null) 'to': to.toUtc().toIso8601String(),
+      },
     );
     final orders = body['orders'];
     if (orders is! List) {

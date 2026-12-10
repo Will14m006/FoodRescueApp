@@ -27,7 +27,12 @@ class _FakeAdminRepo implements AdminRepository {
   final toggled = <(int, bool)>[];
 
   @override
-  Future<AdminStats> stats({required String token, int? merchantId}) async =>
+  Future<AdminStats> stats({
+    required String token,
+    int? merchantId,
+    DateTime? from,
+    DateTime? to,
+  }) async =>
       const AdminStats(
         totalUsers: 0,
         buyers: 0,
@@ -114,6 +119,8 @@ class _FakeAdminRepo implements AdminRepository {
   Future<List<Order>> orders({
     required String token,
     OrderStatus? status,
+    DateTime? from,
+    DateTime? to,
   }) async => const [];
 
   @override

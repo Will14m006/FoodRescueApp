@@ -7,6 +7,7 @@ import '../auth/jwt_service.dart';
 import '../auth/password_hasher.dart';
 import '../db/database.dart';
 import '../middleware/api_response.dart';
+import '../middleware/date_range.dart';
 import '../middleware/pagination.dart';
 import 'auth_routes.dart' show isValidEmail, normalizeEmail, normalizePhone;
 import 'mappers.dart';
@@ -299,6 +300,9 @@ Router adminRoutes({
       if (status != null) {
         statement.where((t) => t.status.equalsValue(status!));
       }
+      final range = readDateRange(request);
+      final timeScope = rangeScope(range, db.orders.createdAt);
+      if (timeScope != null) statement.where((_) => timeScope);
 
       final all = await statement.get();
       final pageRows = all.skip(page.offset).take(page.limit).toList();
@@ -405,12 +409,28 @@ Router adminRoutes({
       Expression<bool> scoped(Expression<bool> condition) =>
           orderScope == null ? condition : orderScope & condition;
 
-      final totalOrders = await _count(db, db.orders, where: orderScope);
+      // Rentang tanggal hanya berlaku untuk pesanan: angka pendapatan/pesanan
+      // mengikuti periode yang dipilih. Jumlah akun, toko, dan makanan tetap
+      // total karena itu bukan data bertanggal.
+      final range = readDateRange(request);
+      final timeScope = rangeScope(range, db.orders.createdAt);
+
+      Expression<bool> ranged(Expression<bool>? condition) {
+        if (condition == null) return timeScope ?? const Constant(true);
+        return timeScope == null ? condition : timeScope & condition;
+      }
+
+      Expression<bool> orderWhere(Expression<bool> condition) =>
+          ranged(scoped(condition));
+
+      final totalOrders = await _count(db, db.orders, where: orderWhere(
+        const Constant(true),
+      ));
       // "pending" di dashboard = semua yang belum selesai/batal.
       final pendingOrders = await _count(
         db,
         db.orders,
-        where: scoped(
+        where: orderWhere(
           db.orders.status.equalsValue(OrderStatus.pending) |
               db.orders.status.equalsValue(OrderStatus.preparing) |
               db.orders.status.equalsValue(OrderStatus.ready),
@@ -419,12 +439,16 @@ Router adminRoutes({
       final completedOrders = await _count(
         db,
         db.orders,
-        where: scoped(db.orders.status.equalsValue(OrderStatus.completed)),
+        where: orderWhere(
+          db.orders.status.equalsValue(OrderStatus.completed),
+        ),
       );
       final cancelledOrders = await _count(
         db,
         db.orders,
-        where: scoped(db.orders.status.equalsValue(OrderStatus.cancelled)),
+        where: orderWhere(
+          db.orders.status.equalsValue(OrderStatus.cancelled),
+        ),
       );
 
       // Pesanan batal tidak dihitung sebagai pendapatan.
@@ -432,7 +456,7 @@ Router adminRoutes({
         db,
         db.orders.totalPrice,
         table: db.orders,
-        where: scoped(
+        where: orderWhere(
           db.orders.status.equalsValue(OrderStatus.cancelled).not(),
         ),
       );
@@ -441,7 +465,7 @@ Router adminRoutes({
       final portionsQuery = db.selectOnly(db.orders)
         ..addColumns([db.orders.quantity.sum()])
         ..where(
-          scoped(db.orders.status.equalsValue(OrderStatus.cancelled).not()),
+          orderWhere(db.orders.status.equalsValue(OrderStatus.cancelled).not()),
         );
       final portionsSaved = await portionsQuery.getSingle().then(
         (row) => row.read(db.orders.quantity.sum()) ?? 0,
@@ -464,6 +488,12 @@ Router adminRoutes({
           'cancelled': cancelledOrders,
           'revenue': revenue,
           'portionsSaved': portionsSaved,
+        },
+        // Diteruskan apa adanya supaya klien bisa menampilkan periode aktif
+        // tanpa menebak zona waktu perangkat.
+        'range': {
+          'from': range.from?.toIso8601String(),
+          'to': range.to?.toIso8601String(),
         },
         'generatedAt': DateTime.now().toUtc().toIso8601String(),
       });

@@ -67,9 +67,18 @@ class _ScopedAdminRepo implements AdminRepository {
   /// `merchantId` yang diterima `stats` — null berarti seluruh platform.
   final receivedScopes = <int?>[];
 
+  /// Rentang tanggal yang dikirim ke `stats`.
+  final receivedRanges = <(DateTime?, DateTime?)>[];
+
   @override
-  Future<AdminStats> stats({required String token, int? merchantId}) async {
+  Future<AdminStats> stats({
+    required String token,
+    int? merchantId,
+    DateTime? from,
+    DateTime? to,
+  }) async {
     receivedScopes.add(merchantId);
+    receivedRanges.add((from, to));
     return const AdminStats(
       totalUsers: 0,
       buyers: 0,
@@ -93,6 +102,8 @@ class _ScopedAdminRepo implements AdminRepository {
   Future<List<Order>> orders({
     required String token,
     OrderStatus? status,
+    DateTime? from,
+    DateTime? to,
   }) async => rows;
 
   @override

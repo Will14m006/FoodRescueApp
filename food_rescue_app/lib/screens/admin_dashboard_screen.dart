@@ -8,11 +8,13 @@ import '../core/ui/app_feedback.dart';
 import '../core/utils/formatters.dart';
 import '../providers/admin_provider.dart';
 import '../providers/auth_provider.dart';
+import '../providers/date_range_provider.dart';
 import '../repositories/admin_repository.dart';
 import '../routes/app_routes.dart';
 import '../widgets/app_dock.dart';
 import '../widgets/app_text_field.dart';
 import '../widgets/circle_icon_button.dart';
+import '../widgets/date_range_bar.dart';
 import '../widgets/responsive_body.dart';
 import 'admin/admin_foods_tab.dart';
 import 'admin/admin_orders_tab.dart';
@@ -40,6 +42,14 @@ class AdminDashboardScreen extends ConsumerWidget {
             children: [
               _Header(),
               const ResponsiveBody(maxWidth: 900, child: _ScopeBar()),
+              ResponsiveBody(
+                maxWidth: 900,
+                child: DateRangeBar(
+                  selection: ref.watch(adminRangeProvider),
+                  onChanged: (value) =>
+                      ref.read(adminRangeProvider.notifier).state = value,
+                ),
+              ),
               const ResponsiveBody(maxWidth: 900, child: _StatsStrip()),
               const TabBar(
                 tabs: [

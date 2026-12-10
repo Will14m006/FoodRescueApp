@@ -13,12 +13,14 @@ import '../core/utils/formatters.dart';
 import '../models/order_model.dart';
 import '../models/surplus_food_model.dart';
 import '../providers/auth_provider.dart';
+import '../providers/date_range_provider.dart';
 import '../providers/merchant_provider.dart';
 import '../providers/orders_provider.dart';
 import '../repositories/merchant_repository.dart';
 import '../routes/app_routes.dart';
 import '../widgets/circle_icon_button.dart';
 import '../widgets/app_dock.dart';
+import '../widgets/date_range_bar.dart';
 import '../widgets/empty_state_view.dart';
 import '../widgets/food_image.dart';
 import '../widgets/responsive_body.dart';
@@ -198,6 +200,11 @@ class _MerchantBody extends ConsumerWidget {
           AppSpacing.xxl + 40,
         ),
         children: [
+          DateRangeBar(
+            selection: ref.watch(merchantRangeProvider),
+            onChanged: (value) =>
+                ref.read(merchantRangeProvider.notifier).state = value,
+          ),
           statsAsync.when(
             loading: () => const SizedBox(
               height: 90,
