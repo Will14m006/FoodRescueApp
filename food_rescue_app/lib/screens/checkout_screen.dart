@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/network/api_exception.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_spacing.dart';
 import '../core/theme/app_text_styles.dart';
@@ -68,16 +69,16 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       return;
     }
 
-    final pos = result.position!;
-    // Reverse geocoding butuh layanan peta + jaringan; demo cukup menandai
-    // bahwa titik GPS sudah terdeteksi, lalu pembeli melengkapi detail alamat.
-    final detected =
-        '${_address.text.trim()}\n(Titik GPS: ${pos.latitude.toStringAsFixed(5)}, '
-        '${pos.longitude.toStringAsFixed(5)})'
-            .trim();
+    final detected = result.displayText;
     _address.text = detected;
+    _address.selection = TextSelection.collapsed(offset: detected.length);
     _update((s) => s.copyWith(address: detected));
-    AppFeedback.success(context, 'Lokasi terdeteksi. Cek alamatnya lagi.');
+    AppFeedback.success(
+      context,
+      result.address == null
+          ? 'Koordinat terdeteksi. Jaringan alamat gagal; tambahkan patokan.'
+          : 'Alamat lokasi ditemukan. Periksa nomor rumah/patokan.',
+    );
   }
 
   Future<void> _submit(OrderEstimate estimate) async {
@@ -158,7 +159,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                   child: Padding(
                     padding: const EdgeInsets.all(AppSpacing.xl),
                     child: Text(
-                      '$error',
+                      userFacingError(error),
                       textAlign: TextAlign.center,
                       style: AppTextStyles.body.copyWith(color: AppColors.error),
                     ),

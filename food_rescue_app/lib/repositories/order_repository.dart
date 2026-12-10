@@ -118,7 +118,13 @@ abstract class OrderRepository {
 
   Future<List<Order>> fetchOrders({required String token});
 
-  /// Merchant memverifikasi kode pick-up milik pembeli.
+  /// Toko menerima pesanan (pending → preparing).
+  Future<Order> accept({required String token, required int orderId});
+
+  /// Toko menandai siap (preparing → ready).
+  Future<Order> ready({required String token, required int orderId});
+
+  /// Pembeli menyelesaikan pesanan dengan kode dari toko (ready → completed).
   Future<Order> complete({
     required String token,
     required int orderId,
@@ -213,6 +219,26 @@ class ApiOrderRepository implements OrderRepository {
         .whereType<Map<String, dynamic>>()
         .map(Order.fromJson)
         .toList();
+  }
+
+  @override
+  Future<Order> accept({required String token, required int orderId}) async {
+    final body = await api.request(
+      method: 'POST',
+      path: '/orders/$orderId/accept',
+      token: token,
+    );
+    return _order(body);
+  }
+
+  @override
+  Future<Order> ready({required String token, required int orderId}) async {
+    final body = await api.request(
+      method: 'POST',
+      path: '/orders/$orderId/ready',
+      token: token,
+    );
+    return _order(body);
   }
 
   @override
@@ -386,6 +412,27 @@ class FakeOrderRepository implements OrderRepository {
       List.unmodifiable(_orders);
 
   @override
+  Future<Order> accept({required String token, required int orderId}) async {
+    final index = _orders.indexWhere((o) => o.id == orderId);
+    if (index < 0) throw const ApiException('Pesanan tidak ditemukan.');
+    if (!_orders[index].isPaid) {
+      throw const ApiException('Pesanan belum dibayar.', statusCode: 409);
+    }
+    final updated = _orders[index].copyWith(status: OrderStatus.preparing);
+    _orders[index] = updated;
+    return updated;
+  }
+
+  @override
+  Future<Order> ready({required String token, required int orderId}) async {
+    final index = _orders.indexWhere((o) => o.id == orderId);
+    if (index < 0) throw const ApiException('Pesanan tidak ditemukan.');
+    final updated = _orders[index].copyWith(status: OrderStatus.ready);
+    _orders[index] = updated;
+    return updated;
+  }
+
+  @override
   Future<Order> complete({
     required String token,
     required int orderId,
@@ -395,6 +442,12 @@ class FakeOrderRepository implements OrderRepository {
     if (index < 0) throw const ApiException('Pesanan tidak ditemukan.');
 
     final order = _orders[index];
+    if (order.status != OrderStatus.ready) {
+      throw const ApiException(
+        'Pesanan belum siap dikonfirmasi.',
+        statusCode: 409,
+      );
+    }
     if (order.pickupCode == null || order.pickupCode != pickupCode) {
       throw const ApiException('Kode pick-up tidak cocok.', statusCode: 422);
     }

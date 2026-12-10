@@ -7,6 +7,7 @@ import '../../core/theme/app_text_styles.dart';
 import '../../core/ui/app_feedback.dart';
 import '../../providers/promo_provider.dart';
 import '../../widgets/empty_state_view.dart';
+import '../../core/network/api_exception.dart';
 
 /// Tab "Promo": admin membuat aturan promo, menyalakan/mematikannya.
 ///
@@ -24,7 +25,7 @@ class AdminPromosTab extends ConsumerWidget {
       error: (error, stack) => EmptyStateView(
         emoji: 'âŒ',
         title: 'Gagal Memuat Promo',
-        message: '$error',
+        message: userFacingError(error),
         actionLabel: 'Coba Lagi',
         onAction: () => ref.invalidate(adminPromosProvider),
       ),
@@ -95,7 +96,7 @@ class _PromoCard extends ConsumerWidget {
                   try {
                     await setPromoActive(ref, promoId: promo.id, isActive: value);
                   } on Exception catch (e) {
-                    if (context.mounted) AppFeedback.error(context, '$e');
+                    if (context.mounted) AppFeedback.error(context, userFacingError(e));
                   }
                 },
               ),

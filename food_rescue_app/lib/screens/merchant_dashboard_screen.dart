@@ -51,7 +51,7 @@ class MerchantDashboardScreen extends ConsumerWidget {
                   error: (error, stack) => EmptyStateView(
                     emoji: '⚠️',
                     title: 'Gagal memuat toko',
-                    message: error.toString(),
+                    message: userFacingError(error),
                     actionLabel: 'Coba Lagi',
                     onAction: () => ref.invalidate(merchantProfileProvider),
                   ),
@@ -242,19 +242,18 @@ class _MerchantBody extends ConsumerWidget {
           ),
           const SizedBox(height: AppSpacing.xl),
           _SectionTitle(
-            title: 'Perlu diverifikasi',
-            subtitle: 'Minta kode pick-up dari pembeli, lalu tekan Selesai.',
+            title: 'Pesanan masuk',
+            subtitle:
+                'Terima pesanan, tandai siap, lalu berikan kode ke pembeli.',
           ),
           const SizedBox(height: AppSpacing.md),
           ordersAsync.when(
             loading: () => const LinearProgressIndicator(),
             error: (error, stack) => _ErrorCard(message: error.toString()),
             data: (orders) {
-              final pending = orders
-                  .where((o) => o.status == OrderStatus.pending)
-                  .toList();
+              final pending = orders.where((o) => o.status.isActive).toList();
               if (pending.isEmpty) {
-                return const _Hint('Tidak ada pesanan yang menunggu.');
+                return const _Hint('Tidak ada pesanan yang perlu ditindak.');
               }
               return Column(
                 children: [
@@ -452,21 +451,60 @@ class _PendingOrderCard extends ConsumerWidget {
             overflow: TextOverflow.ellipsis,
           ),
           const SizedBox(height: AppSpacing.sm),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () => _verify(context, ref, order),
-                  icon: const Icon(Icons.qr_code_rounded, size: 18),
-                  label: const Text('Verifikasi kode'),
+          Text(
+            order.status.buyerHint,
+            style: AppTextStyles.caption.copyWith(
+              color: Color(order.status.colorValue),
+              fontSize: 11.5,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          if (order.status == OrderStatus.ready && order.pickupCode != null)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(AppSpacing.sm),
+              decoration: BoxDecoration(
+                color: AppColors.primarySoft,
+                borderRadius: BorderRadius.circular(AppRadius.md),
+              ),
+              child: Text(
+                'Kode untuk pembeli: ${order.pickupCode}',
+                textAlign: TextAlign.center,
+                style: AppTextStyles.bodyStrong.copyWith(
+                  color: AppColors.primaryDark,
+                  fontSize: 13,
                 ),
               ),
-              const SizedBox(width: AppSpacing.sm),
-              TextButton(
-                onPressed: () => _cancel(context, ref, order),
-                style: TextButton.styleFrom(foregroundColor: AppColors.error),
-                child: const Text('Batalkan'),
-              ),
+            ),
+          if (order.status == OrderStatus.ready && order.pickupCode != null)
+            const SizedBox(height: AppSpacing.sm),
+          Row(
+            children: [
+              if (order.status == OrderStatus.pending)
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => _accept(context, ref, order),
+                    icon: const Icon(Icons.check_rounded, size: 18),
+                    label: const Text('Terima pesanan'),
+                  ),
+                ),
+              if (order.status == OrderStatus.preparing)
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => _markReady(context, ref, order),
+                    icon: const Icon(Icons.room_service_rounded, size: 18),
+                    label: const Text('Tandai siap'),
+                  ),
+                ),
+              if (order.status == OrderStatus.pending ||
+                  order.status == OrderStatus.preparing) ...[
+                const SizedBox(width: AppSpacing.sm),
+                TextButton(
+                  onPressed: () => _cancel(context, ref, order),
+                  style: TextButton.styleFrom(foregroundColor: AppColors.error),
+                  child: const Text('Tolak'),
+                ),
+              ],
             ],
           ),
         ],
@@ -474,54 +512,36 @@ class _PendingOrderCard extends ConsumerWidget {
     );
   }
 
-  Future<void> _verify(BuildContext context, WidgetRef ref, Order order) async {
-    final controller = TextEditingController();
-    final code = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Verifikasi Pick-up'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Minta kode dari ${order.buyerName}, lalu masukkan di sini.',
-              style: AppTextStyles.caption,
-            ),
-            const SizedBox(height: AppSpacing.md),
-            TextField(
-              controller: controller,
-              autofocus: true,
-              textCapitalization: TextCapitalization.characters,
-              decoration: const InputDecoration(hintText: 'RESCUE-XXXXXXXX'),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Batal'),
-          ),
-          ElevatedButton(
-            onPressed: () =>
-                Navigator.pop(dialogContext, controller.text.trim()),
-            child: const Text('Selesai'),
-          ),
-        ],
-      ),
-    );
-    controller.dispose();
-    if (code == null || code.isEmpty || !context.mounted) return;
-
+  Future<void> _accept(
+    BuildContext context,
+    WidgetRef ref,
+    Order order,
+  ) async {
     try {
-      await ref
-          .read(ordersProvider.notifier)
-          .complete(orderId: order.id, pickupCode: code);
+      await ref.read(ordersProvider.notifier).accept(order.id);
       if (context.mounted) {
-        AppFeedback.success(context, 'Pesanan ${order.buyerName} selesai.');
+        AppFeedback.success(context, 'Pesanan diterima. Mulai siapkan ya.');
       }
     } on Exception catch (e) {
-      if (context.mounted) AppFeedback.error(context, '$e');
+      if (context.mounted) AppFeedback.error(context, userFacingError(e));
+    }
+  }
+
+  Future<void> _markReady(
+    BuildContext context,
+    WidgetRef ref,
+    Order order,
+  ) async {
+    try {
+      await ref.read(ordersProvider.notifier).markReady(order.id);
+      if (context.mounted) {
+        AppFeedback.success(
+          context,
+          'Pesanan siap. Berikan kode ${order.pickupCode} ke pembeli.',
+        );
+      }
+    } on Exception catch (e) {
+      if (context.mounted) AppFeedback.error(context, userFacingError(e));
     }
   }
 
@@ -551,7 +571,7 @@ class _PendingOrderCard extends ConsumerWidget {
       await ref.read(ordersProvider.notifier).cancel(order.id);
       if (context.mounted) AppFeedback.info(context, 'Pesanan dibatalkan.');
     } on Exception catch (e) {
-      if (context.mounted) AppFeedback.error(context, '$e');
+      if (context.mounted) AppFeedback.error(context, userFacingError(e));
     }
   }
 }
@@ -704,7 +724,7 @@ class _FoodRow extends ConsumerWidget {
           );
       if (context.mounted) AppFeedback.success(context, 'Foto diperbarui.');
     } on Exception catch (e) {
-      if (context.mounted) AppFeedback.error(context, '$e');
+      if (context.mounted) AppFeedback.error(context, userFacingError(e));
     }
   }
 
@@ -715,7 +735,7 @@ class _FoodRow extends ConsumerWidget {
         AppFeedback.info(context, 'Foto dihapus, memakai gambar bawaan.');
       }
     } on Exception catch (e) {
-      if (context.mounted) AppFeedback.error(context, '$e');
+      if (context.mounted) AppFeedback.error(context, userFacingError(e));
     }
   }
 
@@ -761,7 +781,7 @@ class _FoodRow extends ConsumerWidget {
         );
       }
     } on Exception catch (e) {
-      if (context.mounted) AppFeedback.error(context, '$e');
+      if (context.mounted) AppFeedback.error(context, userFacingError(e));
     }
   }
 
@@ -877,7 +897,7 @@ class _FoodRow extends ConsumerWidget {
           );
       if (context.mounted) AppFeedback.success(context, 'Makanan diperbarui.');
     } on Exception catch (e) {
-      if (context.mounted) AppFeedback.error(context, '$e');
+      if (context.mounted) AppFeedback.error(context, userFacingError(e));
     } finally {
       for (final c in [name, description, original, discount, window]) {
         c.dispose();
@@ -921,7 +941,7 @@ class _FoodRow extends ConsumerWidget {
           .updateQuota(food.id, value);
       if (context.mounted) AppFeedback.success(context, 'Stok diperbarui.');
     } on Exception catch (e) {
-      if (context.mounted) AppFeedback.error(context, '$e');
+      if (context.mounted) AppFeedback.error(context, userFacingError(e));
     }
   }
 }
@@ -1349,7 +1369,7 @@ Future<void> _showAddFoodSheet(BuildContext context, WidgetRef ref) async {
       ref.invalidate(merchantStatsProvider);
     }
   } on Exception catch (e) {
-    if (context.mounted) AppFeedback.error(context, '$e');
+    if (context.mounted) AppFeedback.error(context, userFacingError(e));
   } finally {
     for (final c in [name, description, original, discount, quota, window]) {
       c.dispose();

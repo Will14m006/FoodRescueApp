@@ -11,6 +11,7 @@ import '../widgets/app_text_field.dart';
 import '../widgets/circle_icon_button.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/responsive_body.dart';
+import '../core/network/api_exception.dart';
 
 /// Ubah password. Password lama wajib benar — server yang memverifikasi.
 class ChangePasswordScreen extends ConsumerStatefulWidget {
@@ -55,7 +56,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
       AppFeedback.success(context, 'Password berhasil diubah.');
       Navigator.pop(context);
     } on Exception catch (e) {
-      if (mounted) AppFeedback.error(context, '$e');
+      if (mounted) AppFeedback.error(context, userFacingError(e));
     } finally {
       if (mounted) setState(() => _saving = false);
     }

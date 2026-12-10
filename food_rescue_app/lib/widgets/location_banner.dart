@@ -48,12 +48,14 @@ class LocationBanner extends ConsumerWidget {
         error: (error, _) => Row(
           children: [
             const Icon(Icons.location_off_rounded,
-                size: 18, color: AppColors.error),
+                size: 18, color: AppColors.textHint),
             const SizedBox(width: AppSpacing.sm),
             Expanded(
               child: Text(
-                'Gagal mengambil lokasi.',
-                style: AppTextStyles.caption.copyWith(color: AppColors.error),
+                // Lokasi bersifat opsional: jangan tampilkan merah seolah
+                // ada kesalahan fatal saat GPS hanya belum aktif.
+                'Lokasi tidak aktif. Kamu tetap bisa memesan tanpa lokasi.',
+                style: AppTextStyles.caption,
               ),
             ),
             TextButton(
@@ -86,7 +88,6 @@ class LocationBanner extends ConsumerWidget {
 
           // Sukses.
           if (result.hasPosition) {
-            final pos = result.position!;
             return Row(
               children: [
                 const Icon(Icons.my_location_rounded,
@@ -94,11 +95,12 @@ class LocationBanner extends ConsumerWidget {
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: Text(
-                    'Lokasi aktif • ${pos.latitude.toStringAsFixed(4)}, '
-                    '${pos.longitude.toStringAsFixed(4)}',
+                    result.address ?? 'Lokasi aktif. Ketuk untuk perbarui.',
                     style: AppTextStyles.caption.copyWith(
                       color: AppColors.textPrimary,
                     ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
                 IconButton(

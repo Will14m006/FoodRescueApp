@@ -49,13 +49,21 @@ extension FulfillmentX on Fulfillment {
 }
 
 /// Status pesanan — harus sama dengan `OrderStatus` di backend.
-enum OrderStatus { pending, completed, cancelled }
+///
+/// Alur: `pending` (dibuat, menunggu toko) → `preparing` (toko terima) →
+/// `ready` (siap diambil/diantar) → `completed` (pembeli masukkan kode).
+/// `cancelled` hanya bisa sebelum `ready`.
+enum OrderStatus { pending, preparing, ready, completed, cancelled }
 
 extension OrderStatusX on OrderStatus {
   String get label {
     switch (this) {
       case OrderStatus.pending:
-        return 'MENUNGGU';
+        return 'MENUNGGU TOKO';
+      case OrderStatus.preparing:
+        return 'DISIAPKAN';
+      case OrderStatus.ready:
+        return 'SIAP DIAMBIL';
       case OrderStatus.completed:
         return 'SELESAI';
       case OrderStatus.cancelled:
@@ -63,10 +71,36 @@ extension OrderStatusX on OrderStatus {
     }
   }
 
+  /// Penjelasan satu kalimat untuk pembeli.
+  String get buyerHint {
+    switch (this) {
+      case OrderStatus.pending:
+        return 'Menunggu restoran mengonfirmasi pesananmu.';
+      case OrderStatus.preparing:
+        return 'Restoran sedang mempersiapkan pesananmu.';
+      case OrderStatus.ready:
+        return 'Pesanan siap! Masukkan kode dari restoran untuk menyelesaikan.';
+      case OrderStatus.completed:
+        return 'Pesanan selesai. Terima kasih sudah menyelamatkan makanan!';
+      case OrderStatus.cancelled:
+        return 'Pesanan dibatalkan.';
+    }
+  }
+
+  /// Masih berjalan (tampil di tab Pesanan, bukan Riwayat).
+  bool get isActive =>
+      this == OrderStatus.pending ||
+      this == OrderStatus.preparing ||
+      this == OrderStatus.ready;
+
   String get jsonValue {
     switch (this) {
       case OrderStatus.pending:
         return 'pending';
+      case OrderStatus.preparing:
+        return 'preparing';
+      case OrderStatus.ready:
+        return 'ready';
       case OrderStatus.completed:
         return 'completed';
       case OrderStatus.cancelled:
@@ -76,6 +110,10 @@ extension OrderStatusX on OrderStatus {
 
   static OrderStatus fromJsonValue(String? value) {
     switch (value) {
+      case 'preparing':
+        return OrderStatus.preparing;
+      case 'ready':
+        return OrderStatus.ready;
       case 'completed':
         return OrderStatus.completed;
       case 'cancelled':
@@ -85,12 +123,15 @@ extension OrderStatusX on OrderStatus {
     }
   }
 
-  /// Warna badge sesuai aturan arsitektur:
-  /// COMPLETED: hijau, PENDING: oranye, CANCELLED: merah.
+  /// Warna badge: selesai hijau, menunggu oranye, siap biru, batal merah.
   int get colorValue {
     switch (this) {
       case OrderStatus.pending:
         return 0xFFF5A524;
+      case OrderStatus.preparing:
+        return 0xFF0E9F6E;
+      case OrderStatus.ready:
+        return 0xFF2F80ED;
       case OrderStatus.completed:
         return 0xFF30A46C;
       case OrderStatus.cancelled:

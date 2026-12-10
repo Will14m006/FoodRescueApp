@@ -64,7 +64,7 @@ final adminStoresProvider = FutureProvider<List<AdminStoreSummary>>((
       revenue:
           current.revenue +
           (order.status == OrderStatus.cancelled ? 0 : order.totalPrice),
-      pending: current.pending + (order.status == OrderStatus.pending ? 1 : 0),
+      pending: current.pending + (order.status.isActive ? 1 : 0),
     );
   }
 

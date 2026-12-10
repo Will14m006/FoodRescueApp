@@ -46,10 +46,19 @@ final checkoutStateProvider = StateProvider<CheckoutState>(
 
 /// Estimasi harga dari server. Dihitung ulang setiap kali keranjang,
 /// fulfillment, atau promo berubah — klien tidak pernah menghitung total.
+///
+/// P13: dulu provider ini `watch` seluruh [CheckoutState], sehingga **setiap
+/// huruf** yang diketik di kolom alamat memicu refetch. Selama refetch layar
+/// jadi loading, subtree diganti indikator, dan fokus TextField hilang —
+/// kursor terasa "memantul". Alamat & catatan tidak mempengaruhi harga, jadi
+/// hanya fulfillment/promo yang dipantau.
 final checkoutEstimateProvider = FutureProvider<OrderEstimate>((ref) async {
   final user = ref.watch(currentUserProvider);
   final lines = ref.watch(cartProvider);
-  final state = ref.watch(checkoutStateProvider);
+  final pricing = ref.watch(
+    checkoutStateProvider.select((s) => (s.fulfillment, s.promoId)),
+  );
+  final address = ref.read(checkoutStateProvider).address;
 
   if (user == null) {
     throw StateError('Kamu harus login untuk checkout.');
@@ -64,9 +73,9 @@ final checkoutEstimateProvider = FutureProvider<OrderEstimate>((ref) async {
           for (final line in lines)
             CheckoutLine(foodId: line.food.id, quantity: line.quantity),
         ],
-        fulfillment: state.fulfillment,
-        deliveryAddress: state.address,
-        promoId: state.promoId,
+        fulfillment: pricing.$1,
+        deliveryAddress: address,
+        promoId: pricing.$2,
       );
 });
 

@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
@@ -128,6 +129,36 @@ void main() {
 
 
   group('Advanced Feature #2 — Lokasi (izin & pembatalan)', () {
+    test('alamat hasil reverse geocoding dipilih sebelum koordinat', () {
+      final position = Position(
+        longitude: 106.8,
+        latitude: -6.2,
+        timestamp: DateTime.utc(2026),
+        accuracy: 10,
+        altitude: 0,
+        altitudeAccuracy: 0,
+        heading: 0,
+        headingAccuracy: 0,
+        speed: 0,
+        speedAccuracy: 0,
+      );
+      const expected = 'Jalan Melati, Depok, Jawa Barat';
+
+      final located = LocationResult(
+        position: position,
+        address: expected,
+        permission: LocationPermissionState.granted,
+      );
+      final fallback = LocationResult(
+        position: position,
+        permission: LocationPermissionState.granted,
+      );
+
+      expect(located.displayText, expected);
+      expect(fallback.displayText, contains('-6.20000'));
+      expect(fallback.displayText, contains('106.80000'));
+    });
+
     test('izin ditolak -> status denied, bukan crash', () async {
       final repo = _FakeLocationRepo(
         const LocationResult(

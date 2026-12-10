@@ -54,7 +54,7 @@ class RoleDock extends ConsumerWidget {
     final ordersAsync = ref.watch(ordersProvider);
     final pending =
         ordersAsync.valueOrNull
-            ?.where((o) => o.status == OrderStatus.pending)
+            ?.where((o) => o.status.isActive)
             .length ??
         0;
     final cartCount = ref.watch(cartCountProvider);

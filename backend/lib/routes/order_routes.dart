@@ -16,10 +16,19 @@ import 'merchant_routes.dart';
 ///   POST  /orders                  buyer, kuota dipotong transaksional
 ///   GET   /orders                  buyer: miliknya; merchant: tokonya; admin: semua
 ///   GET   /orders/<id>             pemilik / merchant toko / admin
-///   POST  /orders/<id>/complete    merchant toko / admin, wajib kirim pickupCode
+///   POST  /orders/<id>/accept      merchant toko / admin: terima pesanan (pending -> preparing)
+///   POST  /orders/<id>/ready       merchant toko / admin: siap diambil/diantar
+///   POST  /orders/<id>/complete    pembeli, wajib kirim pickupCode dari toko
 ///   POST  /orders/<id>/cancel      pembeli / merchant toko / admin
 ///   POST  /orders/<id>/pay         pembeli, simulasi QRIS lunas
 ///   POST  /orders/estimate         publik-checkout: hitung total + promo tanpa memesan
+///
+/// Alur (seperti aplikasi pesan-antar):
+///   pending  -> pesanan dibuat & dibayar, menunggu toko menerima
+///   preparing-> toko menerima, sedang menyiapkan
+///   ready    -> siap diambil / sedang diantar; pembeli sudah boleh konfirmasi
+///   completed-> pembeli memasukkan kode yang diberikan toko/driver
+///   cancelled-> dibatalkan sebelum `ready`, kuota dikembalikan
 ///
 /// Aturan (Architecture.md §5): pesanan **tidak pernah** dihapus dan tidak
 /// pernah ditimpa. Batal = ubah status + kembalikan kuota, satu transaksi.
@@ -169,35 +178,104 @@ Router orderRoutes({required AppDatabase db, required JwtService jwt}) {
     }),
   );
 
-  // Merchant memvalidasi kode pick-up saat pembeli mengambil makanan.
+  // Toko menerima pesanan. Sebelum ini pesanan hanya "menunggu" — pembeli
+  // belum tahu apakah toko sanggup memenuhi.
   router.post(
-    '/orders/<id>/complete',
+    '/orders/<id>/accept',
     authGuard(jwt, roles: {UserRole.merchant, UserRole.admin})((
       Request request,
     ) async {
       final auth = authenticatedUser(request);
-      final body = await readJsonObject(request);
-
-      // Kode wajib dikirim ulang: merchant harus benar-benar membaca kode
-      // dari pembeli, bukan sekadar menekan tombol pada pesanan mana pun.
-      final code = requireString(body, 'pickupCode', maxLength: 40);
       final orderId = int.tryParse(request.params['id'] ?? '');
-
       final order = orderId == null ? null : await _orderById(db, orderId);
       if (order == null || !await mayView(db, auth, order)) {
         throw const ApiException(404, 'Pesanan tidak ditemukan.');
       }
-      if (order.status != OrderStatus.pending) {
+      // Alur: bayar dulu, baru toko menerima. Pesanan tunai (pickup) tetap
+      // `unpaid` sampai dibayar, jadi toko tidak dipaksa menerima pesanan
+      // yang belum dibayar.
+      if (order.paymentStatus != 'paid') {
         throw const ApiException(
           409,
-          'Hanya pesanan berstatus pending yang bisa diselesaikan.',
+          'Pesanan belum dibayar, belum bisa diterima.',
+          code: 'unpaid',
+        );
+      }
+      if (!await _setStatus(
+        db,
+        orderId: orderId!,
+        from: OrderStatus.pending,
+        to: OrderStatus.preparing,
+      )) {
+        throw const ApiException(
+          409,
+          'Pesanan sudah diproses atau dibatalkan. Muat ulang halaman.',
+          code: 'invalid_status',
+        );
+      }
+      return ApiResponse.ok({
+        'order': await orderJsonById(db, orderId, viewerRole: auth.role),
+      });
+    }),
+  );
+
+  // Toko menandai pesanan siap. Setelah ini pembeli yang menyelesaikan dengan
+  // kode — toko tidak bisa lagi membatalkan.
+  router.post(
+    '/orders/<id>/ready',
+    authGuard(jwt, roles: {UserRole.merchant, UserRole.admin})((
+      Request request,
+    ) async {
+      final auth = authenticatedUser(request);
+      final orderId = int.tryParse(request.params['id'] ?? '');
+      final order = orderId == null ? null : await _orderById(db, orderId);
+      if (order == null || !await mayView(db, auth, order)) {
+        throw const ApiException(404, 'Pesanan tidak ditemukan.');
+      }
+      if (!await _setStatus(
+        db,
+        orderId: orderId!,
+        from: OrderStatus.preparing,
+        to: OrderStatus.ready,
+      )) {
+        throw const ApiException(
+          409,
+          'Pesanan belum diterima toko atau sudah berubah status.',
+          code: 'invalid_status',
+        );
+      }
+      return ApiResponse.ok({
+        'order': await orderJsonById(db, orderId, viewerRole: auth.role),
+      });
+    }),
+  );
+
+  // Pembeli menyelesaikan pesanan dengan kode yang diberikan toko/driver.
+  // Kode tidak lagi dipakai untuk menandai "sudah diambil" oleh toko: justru
+  // pembeli yang memegang bukti serah-terima.
+  router.post(
+    '/orders/<id>/complete',
+    authGuard(jwt, roles: {UserRole.buyer})((Request request) async {
+      final auth = authenticatedUser(request);
+      final body = await readJsonObject(request);
+      final code = requireString(body, 'pickupCode', maxLength: 40);
+      final orderId = int.tryParse(request.params['id'] ?? '');
+
+      final order = orderId == null ? null : await _orderById(db, orderId);
+      if (order == null || order.buyerId != auth.id) {
+        throw const ApiException(404, 'Pesanan tidak ditemukan.');
+      }
+      if (order.status != OrderStatus.ready) {
+        throw const ApiException(
+          409,
+          'Pesanan belum siap dikonfirmasi. Tunggu toko menandainya siap.',
           code: 'invalid_status',
         );
       }
       if (order.pickupCode != code.trim().toUpperCase()) {
         throw const ApiException(
           422,
-          'Kode pick-up tidak cocok dengan pesanan ini.',
+          'Kode pesanan tidak cocok. Minta kode terbaru ke toko.',
           code: 'pickup_code_mismatch',
         );
       }
@@ -220,10 +298,13 @@ Router orderRoutes({required AppDatabase db, required JwtService jwt}) {
       if (order == null || !await mayView(db, auth, order)) {
         throw const ApiException(404, 'Pesanan tidak ditemukan.');
       }
-      if (order.status != OrderStatus.pending) {
+      // Setelah `ready`, pesanan sudah disiapkan: membatalkan berarti makanan
+      // terbuang. Toko dapat menolak lewat tombol Batalkan sebelum itu.
+      if (order.status != OrderStatus.pending &&
+          order.status != OrderStatus.preparing) {
         throw const ApiException(
           409,
-          'Hanya pesanan berstatus pending yang bisa dibatalkan.',
+          'Pesanan sudah siap. Selesaikan dengan kode, bukan dibatalkan.',
           code: 'invalid_status',
         );
       }
@@ -234,7 +315,7 @@ Router orderRoutes({required AppDatabase db, required JwtService jwt}) {
         final changed = await _setStatus(
           db,
           orderId: orderId!,
-          from: OrderStatus.pending,
+          from: order.status,
           to: OrderStatus.cancelled,
         );
         if (!changed) {
@@ -280,7 +361,7 @@ Router orderRoutes({required AppDatabase db, required JwtService jwt}) {
       if (order.status != OrderStatus.pending) {
         throw const ApiException(
           409,
-          'Pesanan sudah tidak bisa dibayar.',
+          'Hanya pesanan yang menunggu konfirmasi toko yang bisa dibayar.',
           code: 'invalid_status',
         );
       }
@@ -741,7 +822,11 @@ Future<Map<String, dynamic>> orderJsonById(
     merchantAddress: merchant?.address,
     items: items,
     promoTitle: promo?.title,
+    // Kode baru ditampilkan setelah pesanan siap: pembeli memasukkannya untuk
+    // konfirmasi terima, toko membacakannya sebagai bukti serah-terima.
+    // Sebelum siap, kode disembunyikan supaya konfirmasi tidak bisa "ditebak".
     includePickupCode:
-        viewerRole == UserRole.buyer || viewerRole == UserRole.admin,
+        order.status == OrderStatus.completed ||
+        (viewerRole != UserRole.buyer && order.status == OrderStatus.ready),
   );
 }

@@ -405,10 +405,15 @@ Router adminRoutes({
           orderScope == null ? condition : orderScope & condition;
 
       final totalOrders = await _count(db, db.orders, where: orderScope);
+      // "pending" di dashboard = semua yang belum selesai/batal.
       final pendingOrders = await _count(
         db,
         db.orders,
-        where: scoped(db.orders.status.equalsValue(OrderStatus.pending)),
+        where: scoped(
+          db.orders.status.equalsValue(OrderStatus.pending) |
+              db.orders.status.equalsValue(OrderStatus.preparing) |
+              db.orders.status.equalsValue(OrderStatus.ready),
+        ),
       );
       final completedOrders = await _count(
         db,

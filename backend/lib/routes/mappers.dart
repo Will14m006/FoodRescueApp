@@ -76,9 +76,8 @@ Map<String, dynamic> orderJson(
   List<OrderItem> items = const [],
   String? promoTitle,
 
-  /// Kode pick-up hanya untuk pembeli. Merchant yang bisa melihat kode tidak
-  /// perlu meminta kode dari pembeli saat verifikasi — tombol "Selesai" jadi
-  /// formalitas tanpa bukti serah-terima.
+  /// Kode baru dibagikan saat pesanan siap. Toko perlu membacakannya ke
+  /// pembeli/driver; jangan bocorkan saat pesanan baru dibuat.
   bool includePickupCode = false,
 }) => {
   'id': order.id,

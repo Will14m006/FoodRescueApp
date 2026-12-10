@@ -139,6 +139,8 @@ Router merchantRoutes({required AppDatabase db, required JwtService jwt}) {
           total++;
           switch (order.status) {
             case OrderStatus.pending:
+            case OrderStatus.preparing:
+            case OrderStatus.ready:
               pending++;
             case OrderStatus.completed:
               completed++;

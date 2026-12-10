@@ -16,6 +16,7 @@ import '../widgets/order_card.dart';
 import '../widgets/order_detail_sheet.dart';
 import '../widgets/qris_sheet.dart';
 import '../widgets/responsive_body.dart';
+import '../core/network/api_exception.dart';
 
 /// P7: Status Pesanan — **hanya pesanan yang masih berjalan** (`pending`).
 ///
@@ -53,7 +54,7 @@ class OrderStatusScreen extends ConsumerWidget {
                   error: (error, stack) => EmptyStateView(
                     emoji: '❌',
                     title: 'Gagal Memuat',
-                    message: '$error',
+                    message: userFacingError(error),
                     actionLabel: 'Coba Lagi',
                     onAction: () => ref.read(ordersProvider.notifier).refresh(),
                   ),
@@ -82,16 +83,33 @@ class OrderStatusScreen extends ConsumerWidget {
                           const SizedBox(height: AppSpacing.md + 2),
                       itemBuilder: (context, index) {
                         final order = active[index];
-                        final isActive = order.status == OrderStatus.pending;
 
-                        return OrderCard(
-                          order: order,
-                          onTap: () => showOrderDetailSheet(context, order),
-                          actions: !isActive
-                              ? null
-                              : isBuyer
-                              ? _BuyerActions(order: order)
-                              : _StaffActions(order: order),
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            OrderCard(
+                              order: order,
+                              onTap: () => showOrderDetailSheet(context, order),
+                              actions: isBuyer
+                                  ? _BuyerActions(order: order)
+                                  : _StaffActions(order: order),
+                            ),
+                            if (isBuyer) ...[
+                              const SizedBox(height: 6),
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                ),
+                                child: Text(
+                                  order.status.buyerHint,
+                                  style: AppTextStyles.caption.copyWith(
+                                    color: Color(order.status.colorValue),
+                                    fontSize: 11.5,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
                         );
                       },
                     );
@@ -156,20 +174,18 @@ class _StatusHeader extends StatelessWidget {
   }
 }
 
-/// Aksi untuk pembeli: bayar pesanan yang belum lunas, atau batalkan.
+/// Aksi untuk pembeli.
 ///
-/// Bukti Pickup sudah dihapus — pembeli tidak perlu mengunggah foto; kode
-/// pick-up tetap satu-satunya bukti yang diverifikasi merchant.
+/// - belum lunas: Bayar QRIS / Batalkan
+/// - `ready`    : Konfirmasi Terima (masukkan kode dari toko)
+/// - lainnya    : Batalkan saja
 ///
-/// Pembeli **tidak** menandai pesanan selesai — itu hak merchant yang
-/// memverifikasi kode. Server menolak `complete` dari token pembeli.
+/// Pembeli **tidak** menandai siap — itu hak toko.
 class _BuyerActions extends ConsumerWidget {
   final Order order;
 
   const _BuyerActions({required this.order});
 
-  /// P13: "bayar nanti" dari checkout dulu hanya pesan tanpa tombol. Sekarang
-  /// pembeli bisa membuka QRIS lagi dari sini selama pesanan masih MENUNGGU.
   Future<void> _payNow(BuildContext context, WidgetRef ref) async {
     final paid = await showQrisSheet(
       context,
@@ -177,49 +193,114 @@ class _BuyerActions extends ConsumerWidget {
       onPay: () => ref.read(ordersProvider.notifier).pay(order.id),
     );
     if (paid == true && context.mounted) {
-      AppFeedback.success(context, 'Pembayaran berhasil (simulasi QRIS).');
+      AppFeedback.success(
+        context,
+        'Pembayaran berhasil. Menunggu restoran mengonfirmasi pesanan.',
+      );
+    }
+  }
+
+  Future<void> _confirmReceived(BuildContext context, WidgetRef ref) async {
+    final controller = TextEditingController();
+    final code = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+        ),
+        title: const Text('Konfirmasi Terima'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Masukkan kode dari restoran untuk menyelesaikan pesanan.',
+              style: AppTextStyles.caption,
+            ),
+            const SizedBox(height: AppSpacing.md),
+            TextField(
+              controller: controller,
+              autofocus: true,
+              textCapitalization: TextCapitalization.characters,
+              decoration: const InputDecoration(hintText: 'RESCUE-XXXXXXXX'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
+            child: const Text('Konfirmasi'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (code == null || code.isEmpty || !context.mounted) return;
+
+    try {
+      await ref
+          .read(ordersProvider.notifier)
+          .complete(orderId: order.id, pickupCode: code);
+      if (context.mounted) {
+        AppFeedback.success(context, 'Pesanan selesai. Selamat menikmati!');
+      }
+    } on Exception catch (e) {
+      if (context.mounted) AppFeedback.error(context, userFacingError(e));
     }
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return Row(
-      children: [
-        Expanded(
-          child: _ActionButton(
-            icon: order.isPaid
-                ? Icons.verified_rounded
-                : Icons.qr_code_2_rounded,
-            label: order.isPaid ? 'Sudah dibayar' : 'Bayar QRIS',
-            color: order.isPaid ? AppColors.primary : AppColors.warning,
-            onTap: () {
-              if (order.isPaid) {
-                AppFeedback.info(
-                  context,
-                  'Pembayaran QRIS sudah diterima.',
-                );
-                return;
-              }
-              _payNow(context, ref);
-            },
+    if (!order.isPaid) {
+      return Row(
+        children: [
+          Expanded(
+            child: _ActionButton(
+              icon: Icons.qr_code_2_rounded,
+              label: 'Bayar QRIS',
+              color: AppColors.warning,
+              onTap: () => _payNow(context, ref),
+            ),
           ),
-        ),
-        const SizedBox(width: AppSpacing.sm),
-        Expanded(
-          child: _ActionButton(
-            icon: Icons.cancel_outlined,
-            label: 'Batalkan',
-            color: AppColors.error,
-            onTap: () => _cancelOrder(context, ref, order),
-            isDestructive: true,
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: _ActionButton(
+              icon: Icons.cancel_outlined,
+              label: 'Batalkan',
+              color: AppColors.error,
+              onTap: () => _cancelOrder(context, ref, order),
+              isDestructive: true,
+            ),
           ),
-        ),
-      ],
+        ],
+      );
+    }
+
+    if (order.status == OrderStatus.ready) {
+      return _ActionButton(
+        icon: Icons.where_to_vote_rounded,
+        label: 'Konfirmasi Terima',
+        color: AppColors.primary,
+        onTap: () => _confirmReceived(context, ref),
+      );
+    }
+
+    // Menunggu toko / disiapkan: satu-satunya aksi pembeli adalah membatalkan.
+    return _ActionButton(
+      icon: Icons.cancel_outlined,
+      label: 'Batalkan Pesanan',
+      color: AppColors.error,
+      onTap: () => _cancelOrder(context, ref, order),
+      isDestructive: true,
     );
   }
 }
 
-/// Aksi untuk merchant/admin: verifikasi kode pick-up atau batalkan.
+/// Aksi untuk merchant/admin: terima → siapkan → serahkan kode.
 class _StaffActions extends ConsumerWidget {
   final Order order;
 
@@ -227,83 +308,96 @@ class _StaffActions extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return Row(
-      children: [
-        Expanded(
-          child: _ActionButton(
-            icon: Icons.check_circle_outline_rounded,
-            label: 'Verifikasi & Selesai',
-            color: AppColors.primary,
-            onTap: () => _verifyCode(context, ref, order),
-          ),
-        ),
-        const SizedBox(width: AppSpacing.sm),
-        Expanded(
-          child: _ActionButton(
-            icon: Icons.cancel_outlined,
-            label: 'Batalkan',
-            color: AppColors.error,
-            onTap: () => _cancelOrder(context, ref, order),
-            isDestructive: true,
-          ),
-        ),
-      ],
-    );
-  }
-}
+    final notifier = ref.read(ordersProvider.notifier);
 
-Future<void> _verifyCode(
-  BuildContext context,
-  WidgetRef ref,
-  Order order,
-) async {
-  final controller = TextEditingController();
-  final code = await showDialog<String>(
-    context: context,
-    builder: (dialogContext) => AlertDialog(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-      ),
-      title: const Text('Verifikasi Pick-up'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Minta kode dari ${order.buyerName}, lalu masukkan di sini.',
-            style: AppTextStyles.caption,
-          ),
-          const SizedBox(height: AppSpacing.md),
-          TextField(
-            controller: controller,
-            autofocus: true,
-            textCapitalization: TextCapitalization.characters,
-            decoration: const InputDecoration(hintText: 'RESCUE-XXXXXXXX'),
-          ),
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(dialogContext),
-          child: const Text('Batal'),
-        ),
-        ElevatedButton(
-          onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
-          child: const Text('Selesai'),
-        ),
-      ],
-    ),
-  );
-  controller.dispose();
-  if (code == null || code.isEmpty || !context.mounted) return;
+    Future<void> run(
+      Future<void> Function() action,
+      String success,
+    ) async {
+      try {
+        await action();
+        if (context.mounted) AppFeedback.success(context, success);
+      } on Exception catch (e) {
+        if (context.mounted) AppFeedback.error(context, userFacingError(e));
+      }
+    }
 
-  try {
-    await ref
-        .read(ordersProvider.notifier)
-        .complete(orderId: order.id, pickupCode: code);
-    if (context.mounted) AppFeedback.success(context, 'Pesanan selesai.');
-  } on Exception catch (e) {
-    if (context.mounted) AppFeedback.error(context, '$e');
+    switch (order.status) {
+      case OrderStatus.pending:
+        return Row(
+          children: [
+            Expanded(
+              child: _ActionButton(
+                icon: Icons.check_circle_outline_rounded,
+                label: 'Terima Pesanan',
+                color: AppColors.primary,
+                onTap: () => run(
+                  () => notifier.accept(order.id),
+                  'Pesanan diterima. Mulai siapkan ya.',
+                ),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: _ActionButton(
+                icon: Icons.cancel_outlined,
+                label: 'Tolak',
+                color: AppColors.error,
+                onTap: () => _cancelOrder(context, ref, order),
+                isDestructive: true,
+              ),
+            ),
+          ],
+        );
+
+      case OrderStatus.preparing:
+        return Row(
+          children: [
+            Expanded(
+              child: _ActionButton(
+                icon: Icons.room_service_rounded,
+                label: 'Tandai Siap',
+                color: AppColors.primary,
+                onTap: () => run(
+                  () => notifier.markReady(order.id),
+                  'Pesanan ditandai siap. Serahkan kodenya ke pembeli.',
+                ),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: _ActionButton(
+                icon: Icons.cancel_outlined,
+                label: 'Batalkan',
+                color: AppColors.error,
+                onTap: () => _cancelOrder(context, ref, order),
+                isDestructive: true,
+              ),
+            ),
+          ],
+        );
+
+      case OrderStatus.ready:
+        // Toko menyerahkan kode; pembeli yang mengonfirmasi.
+        return _ActionButton(
+          icon: Icons.key_rounded,
+          label: order.pickupCode == null
+              ? 'Menunggu konfirmasi pembeli'
+              : 'Kode: ${order.pickupCode}',
+          color: AppColors.primary,
+          onTap: () => AppFeedback.info(
+            context,
+            order.pickupCode == null
+                ? 'Pembeli mengonfirmasi lewat kodenya sendiri.'
+                : 'Sebutkan kode ${order.pickupCode} ke pembeli/driver. '
+                    'Mereka yang menekan Konfirmasi Terima.',
+          ),
+        );
+
+      case OrderStatus.completed:
+      case OrderStatus.cancelled:
+        return const SizedBox.shrink();
+    }
   }
 }
 
@@ -347,7 +441,7 @@ Future<void> _cancelOrder(
     await ref.read(ordersProvider.notifier).cancel(order.id);
     if (context.mounted) AppFeedback.info(context, 'Pesanan dibatalkan.');
   } on Exception catch (e) {
-    if (context.mounted) AppFeedback.error(context, '$e');
+    if (context.mounted) AppFeedback.error(context, userFacingError(e));
   }
 }
 

@@ -13,6 +13,7 @@ import '../widgets/app_text_field.dart';
 import '../widgets/circle_icon_button.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/responsive_body.dart';
+import '../core/network/api_exception.dart';
 
 /// Edit profil: **hanya** nama dan email.
 ///
@@ -77,7 +78,7 @@ class _ProfileFormScreenState extends ConsumerState<ProfileFormScreen> {
 
     ref.listen<AsyncValue<AuthUser?>>(profileUpdateProvider, (previous, next) {
       if (next.hasError) {
-        AppFeedback.error(context, next.error.toString());
+        AppFeedback.error(context, userFacingError(next.error!));
         return;
       }
       final user = next.valueOrNull;

@@ -16,7 +16,7 @@ enum UserRole { buyer, merchant, admin }
 ///
 /// Aturan transisi (Architecture.md §6.8): hanya `pending` yang boleh berubah,
 /// ke `completed` (divalidasi merchant) atau `cancelled`. Tidak ada rollback.
-enum OrderStatus { pending, completed, cancelled }
+enum OrderStatus { pending, preparing, ready, completed, cancelled }
 
 class Users extends Table {
   IntColumn get id => integer().autoIncrement()();

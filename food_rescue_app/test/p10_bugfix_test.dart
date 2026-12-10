@@ -239,6 +239,18 @@ class _SpyOrderRepository implements OrderRepository {
   }
 
   @override
+  Future<Order> accept({required String token, required int orderId}) async {
+    onCall();
+    throw StateError('tidak boleh dipanggil');
+  }
+
+  @override
+  Future<Order> ready({required String token, required int orderId}) async {
+    onCall();
+    throw StateError('tidak boleh dipanggil');
+  }
+
+  @override
   Future<Order> complete({
     required String token,
     required int orderId,

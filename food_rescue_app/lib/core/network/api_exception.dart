@@ -11,3 +11,10 @@ class ApiException implements Exception {
   @override
   String toString() => message;
 }
+
+/// Sembunyikan detail exception internal/plugin dari UI; tampilkan pesan
+/// yang memang ditujukan untuk pengguna ([ApiException]).
+String userFacingError(Object error) {
+  if (error is ApiException) return error.message;
+  return 'Terjadi kendala. Coba lagi sebentar.';
+}

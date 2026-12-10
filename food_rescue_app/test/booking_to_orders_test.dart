@@ -81,8 +81,11 @@ void main() {
 
     // 6. Pesanan berjalan muncul di tab Pesanan dan sudah lunas.
     expect(find.text('Status Pesanan'), findsOneWidget);
-    expect(find.text('MENUNGGU'), findsOneWidget);
-    expect(find.text('Sudah dibayar'), findsOneWidget);
+    expect(find.text('MENUNGGU TOKO'), findsOneWidget);
+    expect(
+      find.textContaining('Menunggu restoran mengonfirmasi'),
+      findsOneWidget,
+    );
     expect(find.text('Bukti Pickup'), findsNothing);
 
     final orders = await repo.fetchOrders(token: testUser.token);
@@ -107,16 +110,30 @@ void main() {
     expect(find.text('Belum Ada Riwayat'), findsOneWidget);
   });
 
-  test('merchant menyelesaikan pesanan hanya dengan kode yang benar', () async {
+  test('alur lengkap: toko terima → siap → pembeli konfirmasi kode', () async {
     final repo = FakeOrderRepository(delay: Duration.zero);
     final order = await repo.createOrder(
       token: testUser.token,
       items: const [CheckoutLine(foodId: 1, quantity: 1)],
     );
+    // Toko hanya menerima pesanan yang sudah lunas.
+    await repo.pay(token: testUser.token, orderId: order.id);
+
+    final accepted = await repo.accept(
+      token: 'token-merchant',
+      orderId: order.id,
+    );
+    expect(accepted.status, OrderStatus.preparing);
+
+    final ready = await repo.ready(
+      token: 'token-merchant',
+      orderId: order.id,
+    );
+    expect(ready.status, OrderStatus.ready);
 
     final wrong = await repo
         .complete(
-          token: 'token-merchant',
+          token: testUser.token,
           orderId: order.id,
           pickupCode: 'SALAH',
         )
@@ -125,11 +142,27 @@ void main() {
     expect(wrong, isA<Exception>());
 
     final done = await repo.complete(
-      token: 'token-merchant',
+      token: testUser.token,
       orderId: order.id,
       pickupCode: order.pickupCode!,
     );
     expect(done.status, OrderStatus.completed);
+  });
+
+  test('toko tidak bisa menerima pesanan yang belum dibayar', () async {
+    final repo = FakeOrderRepository(delay: Duration.zero);
+    final order = await repo.createOrder(
+      token: testUser.token,
+      items: const [CheckoutLine(foodId: 1, quantity: 1)],
+    );
+
+    final result = await repo
+        .accept(token: 'token-merchant', orderId: order.id)
+        .then<Object?>((o) => o)
+        .catchError((Object e) => e);
+    expect(result, isA<Exception>());
+    expect((await repo.fetchOrders(token: testUser.token)).single.status,
+        OrderStatus.pending);
   });
 
   test('pembatalan mengembalikan status ke cancelled (kuota diurus server)',

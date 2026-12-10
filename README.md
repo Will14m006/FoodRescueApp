@@ -47,6 +47,8 @@ Dokumentasi P12 (analisis risiko & mitigasi penyimpanan sensitif) ada di
 dan [docs/P12_02_MITIGASI_PENYIMPANAN.md](./docs/P12_02_MITIGASI_PENYIMPANAN.md).
 Dokumentasi P13 (project review: 4 bug diperbaiki + rincian pesanan) ada di
 [docs/P13_PROJECT_REVIEW.md](./docs/P13_PROJECT_REVIEW.md).
+Dokumentasi P14 (perbaikan demo: error ramah, alamat, alur pesanan) ada di
+[docs/P14_PERBAIKAN_DEMO.md](./docs/P14_PERBAIKAN_DEMO.md).
 
 ## 📦 Instalasi & Menjalankan
 
@@ -99,3 +101,4 @@ cd food_rescue_app && flutter test
 | P10 | Runtime logging + perbaikan 5 issue hasil review + 12 issue untuk aplikasi rekan (84 test) | ✅ Selesai |
 | P12 | Risiko penyimpanan sensitif: token ke Keystore/Keychain, backup Android dimatikan (92 test) | ✅ Selesai |
 | P13 | Project review: 4 bug diperbaiki (alamat, keranjang, bayar, format) + rincian pesanan (99 test) | ✅ Selesai |
+| P14 | Perbaikan demo: error ramah, alamat tidak reset, GPS jadi alamat, alur pesanan terima-siap-konfirmasi (109 test) | ✅ Selesai |

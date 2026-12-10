@@ -18,6 +18,7 @@ import 'admin/admin_foods_tab.dart';
 import 'admin/admin_orders_tab.dart';
 import 'admin/admin_promos_tab.dart';
 import 'admin/admin_users_tab.dart';
+import '../core/network/api_exception.dart';
 
 /// Dashboard admin: angka sistem, daftar user, katalog lintas toko, pesanan.
 ///
@@ -316,7 +317,7 @@ class _ScopeBar extends ConsumerWidget {
         AppFeedback.success(context, 'Data toko diperbarui.');
       }
     } on Exception catch (error) {
-      if (context.mounted) AppFeedback.error(context, '$error');
+      if (context.mounted) AppFeedback.error(context, userFacingError(error));
     }
   }
 }
@@ -338,7 +339,7 @@ class _StatsStrip extends ConsumerWidget {
       error: (error, stack) => Padding(
         padding: const EdgeInsets.all(AppSpacing.md),
         child: Text(
-          '$error',
+          userFacingError(error),
           style: AppTextStyles.caption.copyWith(color: AppColors.error),
         ),
       ),

@@ -25,7 +25,29 @@ class OrdersNotifier extends AsyncNotifier<List<Order>> {
     state = await AsyncValue.guard(() => build());
   }
 
-  /// Merchant/admin menyelesaikan pesanan dengan kode pick-up dari pembeli.
+  /// Toko menerima pesanan (pending → preparing).
+  Future<void> accept(int orderId) async {
+    final user = ref.read(currentUserProvider);
+    if (user == null) return;
+
+    final updated = await ref
+        .read(orderRepositoryProvider)
+        .accept(token: user.token, orderId: orderId);
+    _replace(updated);
+  }
+
+  /// Toko menandai pesanan siap diambil/diantar (preparing → ready).
+  Future<void> markReady(int orderId) async {
+    final user = ref.read(currentUserProvider);
+    if (user == null) return;
+
+    final updated = await ref
+        .read(orderRepositoryProvider)
+        .ready(token: user.token, orderId: orderId);
+    _replace(updated);
+  }
+
+  /// Pembeli menyelesaikan pesanan dengan kode dari toko (ready → completed).
   Future<void> complete({
     required int orderId,
     required String pickupCode,
@@ -74,14 +96,14 @@ class OrdersNotifier extends AsyncNotifier<List<Order>> {
 final ordersProvider =
     AsyncNotifierProvider<OrdersNotifier, List<Order>>(OrdersNotifier.new);
 
-/// Pesanan yang masih berjalan (pending) — isi tab Pesanan.
+/// Pesanan yang masih berjalan (pending/preparing/ready) — isi tab Pesanan.
 final activeOrdersProvider = Provider<List<Order>>((ref) {
   final orders = ref.watch(ordersProvider).valueOrNull ?? const <Order>[];
-  return orders.where((o) => o.status == OrderStatus.pending).toList();
+  return orders.where((o) => o.status.isActive).toList();
 });
 
 /// Pesanan yang sudah selesai atau batal — isi tab Riwayat.
 final finishedOrdersProvider = Provider<List<Order>>((ref) {
   final orders = ref.watch(ordersProvider).valueOrNull ?? const <Order>[];
-  return orders.where((o) => o.status != OrderStatus.pending).toList();
+  return orders.where((o) => !o.status.isActive).toList();
 });
