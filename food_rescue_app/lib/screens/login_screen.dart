@@ -34,7 +34,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _phoneController = TextEditingController();
 
   bool _isRegister = false;
-  UserRole _role = UserRole.buyer;
 
   @override
   void dispose() {
@@ -55,8 +54,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         _passwordController.clear();
         _phoneController.clear();
       } else {
-        // Daftar sebagai admin tidak mungkin: backend menolaknya dengan 403.
-        _role = UserRole.buyer;
         // Kembalikan pintasan akun demo saat mode masuk.
         _emailController.text = 'buyer@foodrescue.id';
         _passwordController.text = 'DemoFood123';
@@ -70,11 +67,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
     final notifier = ref.read(authProvider.notifier);
     if (_isRegister) {
+      // Registrasi publik hanya untuk pembeli; akun merchant dibuat admin.
       await notifier.register(
         name: _nameController.text.trim(),
         email: _emailController.text.trim(),
         password: _passwordController.text,
-        role: _role,
+        role: UserRole.buyer,
         phone: _phoneController.text.trim(),
       );
     } else {
@@ -187,44 +185,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         const SizedBox(height: AppSpacing.xs + 2),
                         Text(
                           _isRegister
-                              ? 'Pilih peran: pembeli atau merchant.'
+                              ? 'Buat akun pembeli. Toko/merchant dibuat oleh '
+                                    'admin.'
                               : 'Yuk mulai menyelamatkan makanan hari ini!',
                           style: AppTextStyles.body,
                         ),
                         const SizedBox(height: AppSpacing.xl),
 
-                        // Peran diletakkan paling atas: di layar kecil, chip di
-                        // bawah password sering tidak terlihat sehingga
-                        // pengguna mengira hanya bisa mendaftar sebagai pembeli.
                         if (_isRegister) ...[
-                          Text(
-                            'Daftar sebagai',
-                            style: AppTextStyles.caption.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: AppSpacing.sm),
-                          Row(
-                            children: [
-                              for (final role in [
-                                UserRole.buyer,
-                                UserRole.merchant,
-                              ])
-                                Padding(
-                                  padding: const EdgeInsets.only(
-                                    right: AppSpacing.sm,
-                                  ),
-                                  child: ChoiceChip(
-                                    label: Text(role.label),
-                                    selected: _role == role,
-                                    showCheckmark: false,
-                                    onSelected: (_) =>
-                                        setState(() => _role = role),
-                                  ),
-                                ),
-                            ],
-                          ),
-                          const SizedBox(height: AppSpacing.lg),
                           AppTextField(
                             label: 'Nama',
                             hint: 'Nama lengkap',

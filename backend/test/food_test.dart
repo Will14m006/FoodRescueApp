@@ -14,11 +14,7 @@ class CatalogFixture {
     String email = 'toko@example.com',
     String storeName = 'Warung Bu Siti',
   }) async {
-    final (token, _, _) = await registerAndLogin(
-      api,
-      email: email,
-      role: 'merchant',
-    );
+    final token = await createMerchantToken(api, email: email);
 
     final response = await api.request(
       'PUT',
@@ -92,10 +88,9 @@ void main() {
     tearDown(() => api.close());
 
     test('merchant tanpa profil toko → 409', () async {
-      final (token, _, _) = await registerAndLogin(
+      final token = await createMerchantToken(
         api,
         email: 'tanpa-toko@example.com',
-        role: 'merchant',
       );
 
       final response = await api.request('POST', '/foods', token: token, body: {

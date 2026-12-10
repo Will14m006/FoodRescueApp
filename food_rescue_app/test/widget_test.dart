@@ -57,7 +57,7 @@ void main() {
     expect(find.text('Belum punya akun? Daftar'), findsOneWidget);
   });
 
-  testWidgets('mode daftar: muncul field nama dan pilihan peran', (
+  testWidgets('mode daftar: hanya akun pembeli, tanpa pilihan peran', (
     WidgetTester tester,
   ) async {
     await _pumpApp(tester);
@@ -67,10 +67,9 @@ void main() {
 
     expect(find.text('Daftar Akun'), findsOneWidget);
     expect(find.byType(TextFormField), findsNWidgets(4));
-    expect(find.widgetWithText(ChoiceChip, 'Pembeli'), findsOneWidget);
-    expect(find.widgetWithText(ChoiceChip, 'Merchant'), findsOneWidget);
-    // Admin tidak bisa didaftarkan sendiri dari aplikasi.
-    expect(find.widgetWithText(ChoiceChip, 'Admin'), findsNothing);
+    // Merchant dibuat admin; registrasi publik hanya pembeli.
+    expect(find.byType(ChoiceChip), findsNothing);
+    expect(find.textContaining('dibuat oleh admin'), findsOneWidget);
   });
 
   testWidgets('mode daftar mengosongkan pintasan akun demo', (

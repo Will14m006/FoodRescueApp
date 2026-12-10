@@ -418,15 +418,16 @@ UserRole _selfServiceRole(Object? raw) {
   final role = raw.trim().toLowerCase();
   return switch (role) {
     'buyer' => UserRole.buyer,
-    'merchant' => UserRole.merchant,
-    'admin' => throw const ApiException(
+    // Merchant hanya dibuat admin lewat POST /admin/merchants, supaya setiap
+    // akun merchant pasti punya profil toko. Login merchant tetap normal.
+    'merchant' || 'admin' => throw const ApiException(
       403,
-      'Akun admin tidak bisa didaftarkan lewat endpoint ini.',
+      'Akun merchant dibuat oleh admin. Silakan hubungi admin Food Rescue.',
       code: 'role_not_allowed',
     ),
     _ => throw const ApiException(
       422,
-      'Role harus "buyer" atau "merchant".',
+      'Role harus "buyer".',
       code: 'invalid_role',
     ),
   };

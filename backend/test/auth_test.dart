@@ -75,7 +75,7 @@ void main() {
       expect(response.statusCode, 409);
     });
 
-    test('role merchant diizinkan', () async {
+    test('role merchant DITOLAK lewat HTTP → 403 (hanya admin)', () async {
       final response = await api.request('POST', '/auth/register', body: {
         'email': 'toko@example.com',
         'password': _password,
@@ -84,8 +84,20 @@ void main() {
         'role': 'merchant',
       });
 
+      expect(response.statusCode, 403);
+      expect(await api.db.select(api.db.users).get(), isEmpty);
+    });
+
+    test('tanpa role → buyer', () async {
+      final response = await api.request('POST', '/auth/register', body: {
+        'email': 'pembeli@example.com',
+        'password': _password,
+        'phone': '081234567890',
+        'name': 'Pembeli',
+      });
+
       final body = await api.json(response);
-      expect((body['user'] as Map)['role'], 'merchant');
+      expect((body['user'] as Map)['role'], 'buyer');
     });
 
     test('role admin DITOLAK lewat HTTP → 403', () async {
@@ -384,11 +396,7 @@ void main() {
     });
 
     test('token merchant → 200', () async {
-      final (token, _, _) = await registerAndLogin(
-        api,
-        email: 'toko@example.com',
-        role: 'merchant',
-      );
+      final token = await createMerchantToken(api);
       expect((await call(token)).statusCode, 200);
     });
 

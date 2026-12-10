@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:food_rescue_backend/app.dart';
 import 'package:food_rescue_backend/auth/jwt_service.dart';
@@ -114,6 +114,27 @@ Future<(String token, Map<String, dynamic> user, Map<String, dynamic> body)>
     body['user'] as Map<String, dynamic>,
     body,
   );
+}
+
+/// Akun merchant **tidak bisa** dibuat lewat `/auth/register` (hanya admin
+/// lewat `POST /admin/merchants`), jadi test menyisipkannya langsung ke
+/// database. Tanpa toko: dipakai test "merchant belum punya profil toko".
+Future<String> createMerchantToken(
+  TestApi api, {
+  String email = 'toko@example.com',
+  String name = 'Merchant',
+  String? phone,
+}) async {
+  final user = await api.db.into(api.db.users).insertReturning(
+        UsersCompanion.insert(
+          email: email,
+          passwordHash: api.hasher.hash('PasswordKuat123'),
+          name: name,
+          phone: Value(phone),
+          role: UserRole.merchant,
+        ),
+      );
+  return api.jwt.issue(userId: user.id, role: UserRole.merchant);
 }
 
 /// Akun admin **tidak bisa** dibuat lewat HTTP (itu memang aturannya), jadi
