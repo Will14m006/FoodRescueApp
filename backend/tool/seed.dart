@@ -122,6 +122,31 @@ Future<void> _seedDemo(AppDatabase db, PasswordHasher hasher) async {
             ),
           );
 
+  // Dua voucher contoh: satu bisa dipakai siapa saja, satu khusus pesanan
+  // antar sehingga tampil terkunci saat checkout pickup. Dengan begitu fitur
+  // "voucher tidak memenuhi syarat" bisa langsung didemokan.
+  final existingPromos = await (db.select(db.promos)..limit(1)).get();
+  if (existingPromos.isEmpty) {
+    await db.into(db.promos).insert(
+          PromosCompanion.insert(
+            title: 'Diskon 20%',
+            description: const Value('Potongan 20%, maksimal Rp 10.000.'),
+            value: 20,
+            maxDiscount: const Value(10000),
+          ),
+        );
+    await db.into(db.promos).insert(
+          PromosCompanion.insert(
+            title: 'Gratis ongkir',
+            description: const Value('Hanya untuk pesanan diantar.'),
+            type: const Value('freeDelivery'),
+            value: 0,
+            appliesTo: const Value('delivery'),
+          ),
+        );
+    logLine('Dua voucher contoh dibuat.');
+  }
+
   final existingFoods = await (db.select(db.surplusFoods)
         ..where((t) => t.merchantId.equals(merchant.id)))
       .get();

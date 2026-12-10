@@ -73,11 +73,25 @@ void main() {
     expect(find.widgetWithText(ChoiceChip, 'Admin'), findsNothing);
   });
 
-  testWidgets('alamat server tampil supaya jelas backend mana yang dituju', (
+  testWidgets('mode daftar mengosongkan pintasan akun demo', (
     WidgetTester tester,
   ) async {
     await _pumpApp(tester);
 
-    expect(find.textContaining('Server: http'), findsOneWidget);
+    await tester.tap(find.text('Belum punya akun? Daftar'));
+    await tester.pumpAndSettle();
+
+    // Pintasan email/password demo dikosongkan supaya pendaftaran tidak
+    // langsung ditolak 409.
+    expect(find.text('buyer@foodrescue.id'), findsNothing);
+    expect(find.text('DemoFood123'), findsNothing);
+  });
+
+  testWidgets('alamat server tidak lagi ditampilkan di layar login', (
+    WidgetTester tester,
+  ) async {
+    await _pumpApp(tester);
+
+    expect(find.textContaining('Server: http'), findsNothing);
   });
 }

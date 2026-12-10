@@ -22,6 +22,7 @@ void main() {
       final response = await api.request('POST', '/auth/register', body: {
         'email': 'budi@example.com',
         'password': _password,
+        'phone': '081234567890',
         'name': 'Budi',
       });
 
@@ -44,6 +45,7 @@ void main() {
       final response = await api.request('POST', '/auth/register', body: {
         'email': '  Budi@Example.COM ',
         'password': _password,
+        'phone': '081234567890',
         'name': 'Budi',
       });
 
@@ -66,6 +68,7 @@ void main() {
       final response = await api.request('POST', '/auth/register', body: {
         'email': 'DOBEL@example.com', // beda kapital, harus tetap bentrok
         'password': _password,
+        'phone': '081234567890',
         'name': 'Lain',
       });
 
@@ -76,6 +79,7 @@ void main() {
       final response = await api.request('POST', '/auth/register', body: {
         'email': 'toko@example.com',
         'password': _password,
+        'phone': '081234567890',
         'name': 'Toko',
         'role': 'merchant',
       });
@@ -88,6 +92,7 @@ void main() {
       final response = await api.request('POST', '/auth/register', body: {
         'email': 'admin@example.com',
         'password': _password,
+        'phone': '081234567890',
         'name': 'Ngeyel',
         'role': 'admin',
       });
@@ -100,6 +105,7 @@ void main() {
       final response = await api.request('POST', '/auth/register', body: {
         'email': 'x@example.com',
         'password': _password,
+        'phone': '081234567890',
         'name': 'X',
         'role': 'superuser',
       });
@@ -112,6 +118,7 @@ void main() {
           final response = await api.request('POST', '/auth/register', body: {
             'email': email,
             'password': _password,
+            'phone': '081234567890',
             'name': 'X',
           });
           expect(response.statusCode, 422, reason: 'email "$email"');
@@ -122,6 +129,7 @@ void main() {
         final response = await api.request('POST', '/auth/register', body: {
           'email': 'x@example.com',
           'password': 'pendek',
+          'phone': '081234567890',
           'name': 'X',
         });
         expect(response.statusCode, 422);
@@ -131,6 +139,7 @@ void main() {
         final response = await api.request('POST', '/auth/register', body: {
           'email': 'x@example.com',
           'password': List.filled(73, 'a').join(),
+          'phone': '081234567890',
           'name': 'X',
         });
         expect(response.statusCode, 422);
@@ -140,6 +149,7 @@ void main() {
         final response = await api.request('POST', '/auth/register', body: {
           'email': 'x@example.com',
           'password': List.filled(72, 'a').join(),
+          'phone': '081234567890',
           'name': 'X',
         });
         expect(response.statusCode, 201);
@@ -150,9 +160,39 @@ void main() {
         final response = await api.request('POST', '/auth/register', body: {
           'email': 'x@example.com',
           'password': List.filled(30, '🔐').join(),
+          'phone': '081234567890',
           'name': 'X',
         });
         expect(response.statusCode, 422);
+      });
+
+      test('nomor telepon wajib → 422 kalau kosong', () async {
+        for (final body in [
+          <String, dynamic>{
+            'email': 'x@example.com',
+            'password': _password,
+            'name': 'X',
+          },
+          <String, dynamic>{
+            'email': 'x@example.com',
+            'password': _password,
+            'name': 'X',
+            'phone': '   ',
+          },
+          <String, dynamic>{
+            'email': 'x@example.com',
+            'password': _password,
+            'name': 'X',
+            'phone': 6281234,
+          },
+        ]) {
+          final response = await api.request(
+            'POST',
+            '/auth/register',
+            body: body,
+          );
+          expect(response.statusCode, 422, reason: body.toString());
+        }
       });
 
       test('field wajib kosong → 422', () async {

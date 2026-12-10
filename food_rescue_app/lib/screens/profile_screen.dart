@@ -118,8 +118,8 @@ class ProfileScreen extends ConsumerWidget {
       children: [
         const SizedBox(height: AppSpacing.md),
         Text(
-          'Dibangun dengan Flutter (Dart) dan backend Dart sendiri: '
-          'shelf + drift (SQLite) + bcrypt + JWT.',
+          'Makanan surplus dari toko sekitar, harga lebih hemat, '
+          'porsi tetap layak.',
           style: AppTextStyles.caption,
         ),
       ],

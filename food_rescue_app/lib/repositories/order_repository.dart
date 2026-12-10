@@ -86,7 +86,7 @@ class PromoOption {
   factory PromoOption.fromJson(Map<String, dynamic> json) {
     return PromoOption(
       id: json['id'] as int? ?? 0,
-      title: (json['title'] as String?)?.trim() ?? 'Promo',
+      title: (json['title'] as String?)?.trim() ?? 'Voucher',
       description: (json['description'] as String?)?.trim() ?? '',
       eligible: json['eligible'] as bool? ?? false,
       discount: json['discount'] as int? ?? 0,

@@ -9,9 +9,9 @@ import '../../providers/promo_provider.dart';
 import '../../widgets/empty_state_view.dart';
 import '../../core/network/api_exception.dart';
 
-/// Tab "Promo": admin membuat aturan promo, menyalakan/mematikannya.
+/// Tab "Voucher": admin membuat aturan voucher, menyalakan/mematikannya.
 ///
-/// Semua aturan disimpan sebagai kolom dan dinilai server saat checkout â€”
+/// Semua aturan disimpan sebagai kolom dan dinilai server saat checkout;
 /// layar ini hanya mengisi formulir, tidak pernah menghitung diskon.
 class AdminPromosTab extends ConsumerWidget {
   const AdminPromosTab({super.key});
@@ -23,8 +23,8 @@ class AdminPromosTab extends ConsumerWidget {
     return promosAsync.when(
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (error, stack) => EmptyStateView(
-        emoji: 'âŒ',
-        title: 'Gagal Memuat Promo',
+        emoji: '❌',
+        title: 'Gagal Memuat Voucher',
         message: userFacingError(error),
         actionLabel: 'Coba Lagi',
         onAction: () => ref.invalidate(adminPromosProvider),
@@ -40,16 +40,16 @@ class AdminPromosTab extends ConsumerWidget {
           OutlinedButton.icon(
             onPressed: () => _showPromoForm(context, ref),
             icon: const Icon(Icons.add_rounded, size: 18),
-            label: const Text('Buat promo baru'),
+            label: const Text('Buat voucher baru'),
           ),
           const SizedBox(height: AppSpacing.md),
           if (promos.isEmpty)
             const Padding(
               padding: EdgeInsets.only(top: AppSpacing.xxl),
               child: EmptyStateView(
-                emoji: 'ðŸ·ï¸',
-                title: 'Belum Ada Promo',
-                message: 'Promo yang kamu buat akan muncul di sini dan otomatis '
+                emoji: '🏷️',
+                title: 'Belum Ada Voucher',
+                message: 'Voucher yang kamu buat akan muncul di sini dan otomatis '
                     'ditawarkan ke pembeli yang memenuhi syarat.',
               ),
             ),
@@ -111,9 +111,9 @@ class _PromoCard extends ConsumerWidget {
               _Rule(label: promo.schedule),
               if (promo.firstOrderOnly) const _Rule(label: 'Pesanan pertama'),
               if (promo.newAccountDays > 0)
-                _Rule(label: 'Akun â‰¤ ${promo.newAccountDays} hari'),
+                _Rule(label: 'Akun ≤ ${promo.newAccountDays} hari'),
               if (promo.maxUsesPerUser > 0)
-                _Rule(label: 'Maks ${promo.maxUsesPerUser}Ã—/akun'),
+                _Rule(label: 'Maks ${promo.maxUsesPerUser}×/akun'),
             ],
           ),
           Align(
@@ -246,7 +246,7 @@ class _PromoFormSheetState extends ConsumerState<_PromoFormSheet> {
       await savePromo(ref, input: input, promoId: widget.promo?.id);
       if (!mounted) return;
       Navigator.pop(context);
-      AppFeedback.success(context, 'Promo disimpan.');
+      AppFeedback.success(context, 'Voucher disimpan.');
     } on Exception catch (e) {
       if (mounted) setState(() => _error = '$e');
     } finally {
@@ -271,15 +271,15 @@ class _PromoFormSheetState extends ConsumerState<_PromoFormSheet> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                widget.promo == null ? 'Buat Promo' : 'Ubah Promo',
+                widget.promo == null ? 'Buat Voucher' : 'Ubah Voucher',
                 style: AppTextStyles.headline,
               ),
               const SizedBox(height: AppSpacing.md),
-              _field(_title, 'Nama promo', required: true),
+              _field(_title, 'Nama voucher', required: true),
               _field(_description, 'Deskripsi singkat (syarat & ketentuan)'),
               DropdownButtonFormField<String>(
                 initialValue: _type,
-                decoration: const InputDecoration(labelText: 'Jenis promo'),
+                decoration: const InputDecoration(labelText: 'Jenis voucher'),
                 items: const [
                   DropdownMenuItem(value: 'percent', child: Text('Persen (%)')),
                   DropdownMenuItem(value: 'nominal', child: Text('Potongan Rp')),
@@ -348,7 +348,7 @@ class _PromoFormSheetState extends ConsumerState<_PromoFormSheet> {
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Aktif'),
-                subtitle: const Text('Promo nonaktif tidak ditawarkan ke pembeli'),
+                subtitle: const Text('Voucher nonaktif tidak ditawarkan ke pembeli'),
                 value: _isActive,
                 onChanged: (value) => setState(() => _isActive = value),
               ),
@@ -371,7 +371,7 @@ class _PromoFormSheetState extends ConsumerState<_PromoFormSheet> {
                           height: 18,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Text('Simpan Promo'),
+                      : const Text('Simpan Voucher'),
                 ),
               ),
             ],

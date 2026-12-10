@@ -59,6 +59,14 @@ abstract class Validators {
     return null;
   }
 
+  /// Sama seperti [phone], tetapi wajib diisi — dipakai formulir pendaftaran.
+  static String? requiredPhone(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Nomor telepon wajib diisi.';
+    }
+    return phone(value);
+  }
+
   /// Bilangan bulat dalam rentang [min]..[max].
   static String? quantity(
     String? value, {

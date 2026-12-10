@@ -39,7 +39,7 @@ class PromoModel {
     if (id is! int) throw const ApiException('Data promo tidak valid.');
     return PromoModel(
       id: id,
-      title: (json['title'] as String?)?.trim() ?? 'Promo',
+      title: (json['title'] as String?)?.trim() ?? 'Voucher',
       description: (json['description'] as String?) ?? '',
       type: json['type'] as String? ?? 'percent',
       value: json['value'] as int? ?? 0,

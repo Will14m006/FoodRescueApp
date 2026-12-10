@@ -1,4 +1,4 @@
-// P6: Unit test Integrasi API & Model ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â kini menembak backend sendiri.
+// P6: Unit test Integrasi API & Model - kini menembak backend sendiri.
 //
 // Minimal 6 skenario yang diminta:
 //   1. model valid

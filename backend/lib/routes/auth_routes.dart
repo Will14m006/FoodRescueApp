@@ -46,6 +46,18 @@ Router authRoutes({
 
     final name = requireString(body, 'name', maxLength: 120);
 
+    // Nomor telepon wajib saat mendaftar: dipakai toko/kurir untuk menghubungi
+    // pembeli saat pengambilan. Akun lama tetap boleh kosong (lihat migrasi v4).
+    final phoneRaw = body['phone'];
+    if (phoneRaw == null || (phoneRaw is String && phoneRaw.trim().isEmpty)) {
+      throw const ApiException(
+        422,
+        'Nomor telepon wajib diisi.',
+        code: 'invalid_phone',
+      );
+    }
+    final phone = normalizePhone(phoneRaw);
+
     // Default buyer. Merchant boleh mendaftar sendiri (nanti membuat toko),
     // admin hanya lewat seed.
     final role = _selfServiceRole(body['role']);
@@ -70,7 +82,7 @@ Router authRoutes({
               email: email,
               passwordHash: hasher.hash(password),
               name: name,
-              phone: Value(normalizePhone(body['phone'])),
+              phone: Value(phone),
               role: role,
             ),
           );

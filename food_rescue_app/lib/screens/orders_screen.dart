@@ -129,7 +129,7 @@ class _HistoryHeader extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.xs + 2),
           Text(
-            'Semua pesanan akun ini, langsung dari server',
+            'Pesanan yang sudah selesai atau dibatalkan',
             style: AppTextStyles.body.copyWith(
               color: AppColors.textOnPrimary.withValues(alpha: 0.9),
               fontSize: 13,

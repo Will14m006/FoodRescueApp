@@ -72,7 +72,7 @@ class ReverseGeocoder {
       final response = await _client.get(
         uri,
         // Kebijakan Nominatim: identitas aplikasi wajib jelas.
-        headers: {'User-Agent': 'FoodRescueApp/1.0 (PBL demo)'},
+        headers: {'User-Agent': 'FoodRescueApp/1.0'},
       ).timeout(const Duration(seconds: 5));
 
       if (response.statusCode != 200) return null;

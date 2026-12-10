@@ -120,7 +120,8 @@ Future<PromoResult> evaluatePromo(
   return PromoResult(discount, viaDelivery: promo.type == 'freeDelivery');
 }
 
-/// Promo yang **mungkin** dipakai pembeli untuk keranjang ini.///
+/// Promo yang **mungkin** dipakai pembeli untuk keranjang ini.
+///
 /// Promo yang gagal syarat tetap dikirim dengan `reason` supaya pembeli tahu
 /// kenapa tidak bisa dipilih — lebih jujur daripada disembunyikan.
 Future<List<Map<String, dynamic>>> availablePromos(

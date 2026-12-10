@@ -19,12 +19,13 @@ import '../widgets/app_dock.dart';
 import '../widgets/circle_icon_button.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/qris_sheet.dart';
+import 'voucher_screen.dart';
 
 /// Halaman checkout gaya GoFood: detail pesanan, alamat toko, pickup/delivery,
 /// catatan, promo dari server, lalu bayar QRIS.
 ///
 /// Semua angka (subtotal, ongkir, potongan, total) berasal dari
-/// `POST /orders/estimate` â€” layar ini tidak pernah menghitung total sendiri.
+/// `POST /orders/estimate` - layar ini tidak pernah menghitung total sendiri.
 class CheckoutScreen extends ConsumerStatefulWidget {
   const CheckoutScreen({super.key});
 
@@ -102,7 +103,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     if (order == null) {
       AppFeedback.error(
         context,
-        result.error?.toString() ?? 'Gagal membuat pesanan.',
+        result.error == null
+            ? 'Gagal membuat pesanan.'
+            : userFacingError(result.error!),
       );
       return;
     }
@@ -115,12 +118,22 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   bool _isDelivery() =>
       ref.read(checkoutStateProvider).fulfillment == Fulfillment.delivery;
 
+  Future<void> _pickVoucher(OrderEstimate estimate) async {
+    final choice = await openVoucherScreen(
+      context,
+      promos: estimate.promos,
+      selectedId: ref.read(checkoutStateProvider).promoId,
+    );
+    if (choice == null || !mounted) return;
+    _update((s) => s.copyWith(promoId: choice.promoId));
+  }
+
   Future<void> _payQris(Order order) async {
     final paid = await showQrisSheet(context, order: order);
     if (!mounted) return;
 
     if (paid == true) {
-      AppFeedback.success(context, 'Pembayaran berhasil (simulasi QRIS).');
+      AppFeedback.success(context, 'Pembayaran berhasil.');
     }
     ref.read(cartProvider.notifier).clear();
     ref.read(checkoutStateProvider.notifier).state = const CheckoutState();
@@ -193,7 +206,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                           ),
                           if (estimate.discount > 0)
                             _PriceRow(
-                              label: 'Potongan promo',
+                              label: 'Potongan voucher',
                               value: '- ${Formatters.rupiah(estimate.discount)}',
                               color: AppColors.primary,
                             ),
@@ -220,9 +233,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                           _FulfillmentTile(
                             icon: Icons.storefront_rounded,
                             title: 'Ambil di toko',
-                            subtitle: estimate.merchantAddress == null
-                                ? 'Tanpa ongkir'
-                                : 'Tanpa ongkir â€¢ ${estimate.merchantAddress}',
+                            subtitle: estimate.merchantAddress ??
+                                'Alamat toko belum diisi',
                             selected: !isDelivery,
                             onTap: () => _update(
                               (s) => s.copyWith(fulfillment: Fulfillment.pickup),
@@ -295,28 +307,13 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                     const SizedBox(height: AppSpacing.lg),
 
                     _SectionCard(
-                      title: 'Promo',
-                      child: Column(
-                        children: [
-                          _PromoTile(
-                            title: 'Tanpa promo',
-                            subtitle: 'Bayar harga normal',
-                            selected: form.promoId == null,
-                            enabled: true,
-                            onTap: () => _update((s) => s.copyWith(promoId: null)),
-                          ),
-                          for (final promo in estimate.promos) ...[
-                            const SizedBox(height: AppSpacing.sm),
-                            _PromoTile(
-                              title: promo.title,
-                              subtitle: promo.reason ?? promo.description,
-                              selected: form.promoId == promo.id,
-                              enabled: promo.eligible,
-                              onTap: () =>
-                                  _update((s) => s.copyWith(promoId: promo.id)),
-                            ),
-                          ],
-                        ],
+                      title: 'Voucher',
+                      child: _VoucherRow(
+                        title: estimate.promoTitle,
+                        discount: estimate.discount,
+                        reason: estimate.promoReason,
+                        hasEligible: estimate.promos.any((p) => p.eligible),
+                        onTap: () => _pickVoucher(estimate),
                       ),
                     ),
                     const SizedBox(height: AppSpacing.xl),
@@ -326,13 +323,6 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                       icon: Icons.qr_code_2_rounded,
                       isLoading: submitting,
                       onPressed: submitting ? null : () => _submit(estimate),
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    Text(
-                      'Pembayaran QRIS di aplikasi ini adalah simulasi untuk '
-                      'demo: setelah pesanan dibuat, tombol "Saya sudah bayar" '
-                      'menandai pesanan lunas di server.',
-                      style: AppTextStyles.caption.copyWith(fontSize: 11),
                     ),
                   ],
                 ),
@@ -489,7 +479,7 @@ class _LineRow extends StatelessWidget {
         children: [
           Expanded(
             child: Text(
-              '$quantityÃ— $name',
+              '$quantity\u00d7 $name',
               style: AppTextStyles.body.copyWith(fontSize: 13),
             ),
           ),
@@ -623,42 +613,49 @@ class _FulfillmentTile extends StatelessWidget {
   }
 }
 
-class _PromoTile extends StatelessWidget {
-  const _PromoTile({
+/// Satu baris "Voucher" di checkout. Detail pilihan ada di halaman terpisah
+/// ([openVoucherScreen]) supaya checkout tetap ringkas.
+class _VoucherRow extends StatelessWidget {
+  const _VoucherRow({
     required this.title,
-    required this.subtitle,
-    required this.selected,
-    required this.enabled,
+    required this.discount,
+    required this.reason,
+    required this.hasEligible,
     required this.onTap,
   });
 
-  final String title;
-  final String subtitle;
-  final bool selected;
-  final bool enabled;
+  final String? title;
+  final int discount;
+  final String? reason;
+  final bool hasEligible;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final chosen = title != null;
+    final subtitle = chosen
+        ? 'Hemat ${Formatters.rupiah(discount)}'
+        : (reason ??
+              (hasEligible
+                  ? 'Ada voucher yang bisa dipakai'
+                  : 'Belum ada voucher untuk pesanan ini'));
+
     return InkWell(
       borderRadius: BorderRadius.circular(AppRadius.md),
-      onTap: enabled ? onTap : null,
+      onTap: onTap,
       child: Container(
         padding: const EdgeInsets.all(AppSpacing.md),
         decoration: BoxDecoration(
-          color: selected ? AppColors.primarySoft : AppColors.surface,
+          color: AppColors.surface,
           borderRadius: BorderRadius.circular(AppRadius.md),
-          border: Border.all(
-            color: selected ? AppColors.primary : AppColors.outline,
-            width: selected ? 1.5 : 1,
-          ),
+          border: Border.all(color: AppColors.outline),
         ),
         child: Row(
           children: [
             Icon(
-              Icons.local_offer_rounded,
+              Icons.confirmation_number_outlined,
               size: 18,
-              color: enabled ? AppColors.accentDark : AppColors.textHint,
+              color: AppColors.accentDark,
             ),
             const SizedBox(width: AppSpacing.sm + 2),
             Expanded(
@@ -666,31 +663,24 @@ class _PromoTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    title,
-                    style: AppTextStyles.bodyStrong.copyWith(
-                      fontSize: 13,
-                      color: enabled ? AppColors.textPrimary : AppColors.textHint,
-                    ),
+                    chosen ? title! : 'Pakai voucher',
+                    style: AppTextStyles.bodyStrong.copyWith(fontSize: 13),
                   ),
-                  if (subtitle.isNotEmpty)
-                    Text(
-                      subtitle,
-                      style: AppTextStyles.caption.copyWith(
-                        fontSize: 11,
-                        color: enabled ? AppColors.textSecondary : AppColors.textHint,
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                  Text(
+                    subtitle,
+                    style: AppTextStyles.caption.copyWith(fontSize: 11),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ],
               ),
             ),
-            Icon(
-              selected
-                  ? Icons.radio_button_checked_rounded
-                  : Icons.radio_button_off_rounded,
-              size: 18,
-              color: selected ? AppColors.primary : AppColors.textHint,
+            Text(
+              chosen ? 'Ubah' : 'Lihat',
+              style: AppTextStyles.bodyStrong.copyWith(
+                fontSize: 12,
+                color: AppColors.primaryDark,
+              ),
             ),
           ],
         ),

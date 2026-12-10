@@ -97,11 +97,14 @@ Future<(String token, Map<String, dynamic> user, Map<String, dynamic> body)>
   String password = 'PasswordKuat123',
   String name = 'Buyer',
   String? role,
+  String phone = '081234567890',
 }) async {
+  // Nomor telepon wajib saat mendaftar, jadi helper selalu mengirimkannya.
   final response = await api.request('POST', '/auth/register', body: {
     'email': email,
     'password': password,
     'name': name,
+    'phone': phone,
     if (role != null) 'role': role,
   });
 

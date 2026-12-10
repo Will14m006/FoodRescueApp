@@ -263,6 +263,7 @@ void main() {
         'email': 'naik@example.com',
         'password': 'PasswordKuat123',
         'name': 'Naik',
+        'phone': '081234567890',
         'role': 'admin',
       });
       expect(response.statusCode, 403);

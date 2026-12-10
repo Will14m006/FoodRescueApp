@@ -62,7 +62,7 @@ class ApiClient {
     } on Exception catch (e) {
       AppLog.error('$method ${uri.path} gagal (jaringan)', e);
       throw const ApiException(
-        'Tidak bisa terhubung ke server. Pastikan backend berjalan.',
+        'Tidak bisa terhubung. Periksa koneksi internet lalu coba lagi.',
       );
     }
 
@@ -104,7 +104,7 @@ class ApiClient {
     } on Exception catch (e) {
       AppLog.error('POST ${uri.path} gagal (jaringan)', e);
       throw const ApiException(
-        'Tidak bisa mengunggah foto. Pastikan backend berjalan.',
+        'Tidak bisa mengunggah foto. Periksa koneksi internet.',
       );
     }
 

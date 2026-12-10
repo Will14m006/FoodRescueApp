@@ -125,7 +125,7 @@ void main() {
       expect((body['error'] as Map)['code'], 'self_suspend');
     });
 
-    test('buyer tidak bisa memakai endpoint ini â†’ 403', () async {
+    test('buyer tidak bisa memakai endpoint ini -> 403', () async {
       final response = await api.request(
         'PATCH',
         '/admin/users/$buyerId',
@@ -135,7 +135,7 @@ void main() {
       expect(response.statusCode, 403);
     });
 
-    test('user tidak dikenal â†’ 404', () async {
+    test('user tidak dikenal -> 404', () async {
       expect(
         (await api.request(
           'PATCH',
@@ -203,7 +203,7 @@ void main() {
       expect(body['foods'], isEmpty);
     });
 
-    test('buyer â†’ 403', () async {
+    test('buyer -> 403', () async {
       expect(
         (await api.request(
           'GET',
@@ -251,7 +251,7 @@ void main() {
       expect(body['orders'], isEmpty);
     });
 
-    test('status tak dikenal â†’ 422', () async {
+    test('status tak dikenal -> 422', () async {
       expect(
         (await api.request(
           'GET',

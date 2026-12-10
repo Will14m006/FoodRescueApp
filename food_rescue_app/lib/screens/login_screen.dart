@@ -48,8 +48,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   void _toggleMode() {
     setState(() {
       _isRegister = !_isRegister;
-      // Daftar sebagai admin tidak mungkin: backend menolaknya dengan 403.
-      if (!_isRegister) _role = UserRole.buyer;
+      if (_isRegister) {
+        // Email/password terisi akun demo; kalau dibiarkan, mendaftar langsung
+        // gagal 409 "email sudah terdaftar".
+        _emailController.clear();
+        _passwordController.clear();
+        _phoneController.clear();
+      } else {
+        // Daftar sebagai admin tidak mungkin: backend menolaknya dengan 403.
+        _role = UserRole.buyer;
+        // Kembalikan pintasan akun demo saat mode masuk.
+        _emailController.text = 'buyer@foodrescue.id';
+        _passwordController.text = 'DemoFood123';
+      }
     });
   }
 
@@ -64,7 +75,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         email: _emailController.text.trim(),
         password: _passwordController.text,
         role: _role,
-        // Kosong = tidak diisi; server menganggapnya null.
         phone: _phoneController.text.trim(),
       );
     } else {
@@ -196,13 +206,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           ),
                           const SizedBox(height: AppSpacing.lg),
                           AppTextField(
-                            label: 'Nomor Telepon (opsional)',
+                            label: 'Nomor Telepon',
                             hint: '081234567890',
                             prefixIcon: Icons.phone_outlined,
                             keyboardType: TextInputType.phone,
                             textInputAction: TextInputAction.next,
                             controller: _phoneController,
-                            validator: Validators.phone,
+                            validator: Validators.requiredPhone,
                           ),
                         ],
 
@@ -317,45 +327,39 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 : 'Belum punya akun? Daftar',
                           ),
                         ),
-                        const SizedBox(height: AppSpacing.sm),
-
-                        // Info akun demo + alamat server yang dituju.
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(AppSpacing.md),
-                          decoration: BoxDecoration(
-                            color: AppColors.primarySoft,
-                            borderRadius: BorderRadius.circular(AppRadius.md),
+                        if (!_isRegister) ...[
+                          const SizedBox(height: AppSpacing.sm),
+                          // Pintasan akun demo supaya penguji tidak perlu
+                          // mengetik ulang kredensial.
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(AppSpacing.md),
+                            decoration: BoxDecoration(
+                              color: AppColors.primarySoft,
+                              borderRadius: BorderRadius.circular(AppRadius.md),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Akun demo:',
+                                  style: AppTextStyles.caption.copyWith(
+                                    color: AppColors.primaryDark,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'buyer@foodrescue.id / DemoFood123\n'
+                                  'toko@foodrescue.id / DemoFood123',
+                                  style: AppTextStyles.caption.copyWith(
+                                    color: AppColors.primaryDark,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Akun demo (setelah seed):',
-                                style: AppTextStyles.caption.copyWith(
-                                  color: AppColors.primaryDark,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                'buyer@foodrescue.id / DemoFood123\n'
-                                'toko@foodrescue.id / DemoFood123',
-                                style: AppTextStyles.caption.copyWith(
-                                  color: AppColors.primaryDark,
-                                ),
-                              ),
-                              const SizedBox(height: AppSpacing.xs),
-                              Text(
-                                'Server: ${ref.watch(apiBaseUrlProvider)}',
-                                style: AppTextStyles.caption.copyWith(
-                                  color: AppColors.textHint,
-                                  fontSize: 11,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
+                        ],
                       ],
                     ),
                   ),

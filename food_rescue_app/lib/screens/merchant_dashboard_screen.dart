@@ -197,7 +197,7 @@ class _MerchantBody extends ConsumerWidget {
               height: 90,
               child: Center(child: CircularProgressIndicator()),
             ),
-            error: (error, stack) => _ErrorCard(message: error.toString()),
+            error: (error, stack) => _ErrorCard(message: userFacingError(error)),
             data: (stats) => _StatsGrid(stats: stats),
           ),
           const SizedBox(height: AppSpacing.sm),
@@ -249,7 +249,7 @@ class _MerchantBody extends ConsumerWidget {
           const SizedBox(height: AppSpacing.md),
           ordersAsync.when(
             loading: () => const LinearProgressIndicator(),
-            error: (error, stack) => _ErrorCard(message: error.toString()),
+            error: (error, stack) => _ErrorCard(message: userFacingError(error)),
             data: (orders) {
               final pending = orders.where((o) => o.status.isActive).toList();
               if (pending.isEmpty) {
@@ -281,7 +281,7 @@ class _MerchantBody extends ConsumerWidget {
           const SizedBox(height: AppSpacing.sm),
           foodsAsync.when(
             loading: () => const LinearProgressIndicator(),
-            error: (error, stack) => _ErrorCard(message: error.toString()),
+            error: (error, stack) => _ErrorCard(message: userFacingError(error)),
             data: (foods) {
               if (foods.isEmpty) {
                 return const _Hint(
@@ -1088,7 +1088,7 @@ class _SetupStoreFormState extends ConsumerState<_SetupStoreForm> {
           if (state.hasError) ...[
             const SizedBox(height: AppSpacing.md),
             Text(
-              state.error.toString(),
+              userFacingError(state.error!),
               style: AppTextStyles.caption.copyWith(color: AppColors.error),
             ),
           ],

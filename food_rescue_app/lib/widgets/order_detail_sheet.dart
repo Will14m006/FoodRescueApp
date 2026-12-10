@@ -113,7 +113,7 @@ class _OrderDetailSheet extends StatelessWidget {
               ),
               if (order.discount > 0)
                 _Row(
-                  label: order.promoTitle ?? 'Potongan promo',
+                  label: order.promoTitle ?? 'Potongan voucher',
                   value: '- ${Formatters.rupiah(order.discount)}',
                   color: AppColors.primary,
                 ),

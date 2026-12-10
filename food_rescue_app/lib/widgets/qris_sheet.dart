@@ -166,9 +166,9 @@ class _QrisSheetState extends ConsumerState<_QrisSheet> {
                     const SizedBox(width: AppSpacing.sm),
                     Expanded(
                       child: Text(
-                        'Mode demo: QRIS ini dibuat aplikasi, bukan dari bank. '
-                        'Tekan tombol di bawah untuk mensimulasikan pembayaran '
-                        'berhasil.',
+                        'Pembayaran QRIS di aplikasi ini masih berupa simulasi. '
+                        'Tekan tombol di bawah untuk menandai pesanan sudah '
+                        'dibayar.',
                         style: AppTextStyles.caption.copyWith(fontSize: 11.5),
                       ),
                     ),

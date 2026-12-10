@@ -46,7 +46,7 @@ class AdminDashboardScreen extends ConsumerWidget {
                   Tab(text: 'Pengguna'),
                   Tab(text: 'Makanan'),
                   Tab(text: 'Pesanan'),
-                  Tab(text: 'Promo'),
+                  Tab(text: 'Voucher'),
                 ],
               ),
               const Expanded(

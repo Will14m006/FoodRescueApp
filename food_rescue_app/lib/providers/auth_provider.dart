@@ -103,8 +103,8 @@ final currentRoleProvider = Provider<UserRole>((ref) {
   return ref.watch(currentUserProvider)?.role ?? UserRole.buyer;
 });
 
-/// Base URL yang sedang dipakai — ditampilkan di layar login supaya jelas
-/// aplikasi menembak server mana saat demo.
+/// Base URL yang sedang dipakai. Tidak lagi ditampilkan di layar login, tetapi
+/// tetap disediakan untuk diagnosis cepat saat pengembangan.
 final apiBaseUrlProvider = Provider<String>((ref) {
   return ref.watch(apiClientProvider).baseUrl;
 });

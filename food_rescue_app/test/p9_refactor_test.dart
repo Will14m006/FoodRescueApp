@@ -87,6 +87,13 @@ void main() {
       expect(Validators.phone('0812'), isNotNull);
       expect(Validators.phone('abc'), isNotNull);
     });
+
+    test('requiredPhone: kosong ditolak, format tetap divalidasi', () {
+      expect(Validators.requiredPhone(null), 'Nomor telepon wajib diisi.');
+      expect(Validators.requiredPhone('   '), 'Nomor telepon wajib diisi.');
+      expect(Validators.requiredPhone('081234567890'), isNull);
+      expect(Validators.requiredPhone('12345'), isNotNull);
+    });
   });
 
   group('Formatters — satu format Rupiah untuk seluruh app', () {
