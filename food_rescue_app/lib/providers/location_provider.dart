@@ -146,9 +146,10 @@ class GeolocatorLocationRepository implements LocationRepository {
         permission: LocationPermissionState.granted,
       );
     } on Exception catch (e) {
-      return LocationResult(
+      AppLog.error('Lokasi gagal', e);
+      return const LocationResult(
         permission: LocationPermissionState.denied,
-        errorMessage: 'Gagal mengambil lokasi: $e',
+        errorMessage: 'Lokasi tidak bisa diambil. Isi alamat manual saja.',
       );
     }
   }

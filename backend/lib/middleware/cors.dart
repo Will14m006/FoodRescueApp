@@ -9,12 +9,13 @@ import 'package:shelf/shelf.dart';
 ///
 /// `Access-Control-Allow-Credentials` sengaja **tidak** dikirim: autentikasi
 /// lewat Bearer token, bukan cookie, jadi tidak butuh credentials.
-class Cors {  Cors(this._allowedOrigins);
+class Cors {
+  Cors(this._allowedOrigins);
 
   /// Origin persis, mis. `http://localhost:5000`. Boleh `*` untuk dev saja.
   final List<String> _allowedOrigins;
 
-  static const _methods = 'GET, POST, PATCH, DELETE, OPTIONS';
+  static const _methods = 'GET, POST, PUT, PATCH, DELETE, OPTIONS';
   static const _headers = 'authorization, content-type';
 
   bool get enabled => _allowedOrigins.isNotEmpty;

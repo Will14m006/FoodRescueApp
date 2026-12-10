@@ -57,8 +57,14 @@ class MerchantDashboardScreen extends ConsumerWidget {
                   ),
                   data: (profile) {
                     if (profile == null) {
-                      return _SetupStoreForm(
-                        onSaved: () => ref.invalidate(merchantProfileProvider),
+                      // Form bisa lebih tinggi dari layar saat keyboard aktif.
+                      // Tanpa scroll, area alamat/ongkir tidak terjangkau.
+                      return SingleChildScrollView(
+                        padding: const EdgeInsets.only(bottom: AppSpacing.xxl),
+                        child: _SetupStoreForm(
+                          onSaved: () =>
+                              ref.invalidate(merchantProfileProvider),
+                        ),
                       );
                     }
                     return _MerchantBody(profile: profile);

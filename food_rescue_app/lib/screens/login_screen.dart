@@ -193,7 +193,38 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         ),
                         const SizedBox(height: AppSpacing.xl),
 
+                        // Peran diletakkan paling atas: di layar kecil, chip di
+                        // bawah password sering tidak terlihat sehingga
+                        // pengguna mengira hanya bisa mendaftar sebagai pembeli.
                         if (_isRegister) ...[
+                          Text(
+                            'Daftar sebagai',
+                            style: AppTextStyles.caption.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.sm),
+                          Row(
+                            children: [
+                              for (final role in [
+                                UserRole.buyer,
+                                UserRole.merchant,
+                              ])
+                                Padding(
+                                  padding: const EdgeInsets.only(
+                                    right: AppSpacing.sm,
+                                  ),
+                                  child: ChoiceChip(
+                                    label: Text(role.label),
+                                    selected: _role == role,
+                                    showCheckmark: false,
+                                    onSelected: (_) =>
+                                        setState(() => _role = role),
+                                  ),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: AppSpacing.lg),
                           AppTextField(
                             label: 'Nama',
                             hint: 'Nama lengkap',
@@ -241,37 +272,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             min: 8,
                           ),
                         ),
-
-                        if (_isRegister) ...[
-                          const SizedBox(height: AppSpacing.lg),
-                          Text(
-                            'Daftar sebagai',
-                            style: AppTextStyles.caption.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: AppSpacing.sm),
-                          Row(
-                            children: [
-                              for (final role in [
-                                UserRole.buyer,
-                                UserRole.merchant,
-                              ])
-                                Padding(
-                                  padding: const EdgeInsets.only(
-                                    right: AppSpacing.sm,
-                                  ),
-                                  child: ChoiceChip(
-                                    label: Text(role.label),
-                                    selected: _role == role,
-                                    showCheckmark: false,
-                                    onSelected: (_) =>
-                                        setState(() => _role = role),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ],
 
                         // === Error state ===
                         if (authAsync.hasError) ...[

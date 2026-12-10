@@ -67,6 +67,21 @@ void main() {
     expect(response.readAsString(), completion(isEmpty));
   });
 
+  // Regresi: PUT sempat tidak ada di daftar metode, jadi preflight
+  // `PUT /merchants/me` (simpan alamat toko) ditolak browser dan UI
+  // menampilkan "Tidak bisa terhubung".
+  test('preflight mengizinkan PUT', () async {
+    final response = await send('OPTIONS', '/merchants/me', headers: {
+      'origin': 'http://localhost:5000',
+      'access-control-request-method': 'PUT',
+    });
+    expect(response.statusCode, 204);
+    expect(
+      response.headers['access-control-allow-methods'],
+      contains('PUT'),
+    );
+  });
+
   test('origin asing tidak mendapat header CORS', () async {
     final response = await send('GET', '/health',
         headers: {'origin': 'http://evil.example'});

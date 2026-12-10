@@ -496,7 +496,7 @@ class _CreateMerchantSheetState extends ConsumerState<_CreateMerchantSheet> {
         AppFeedback.success(context, 'Akun merchant dibuat.');
       }
     } on Exception catch (e) {
-      if (mounted) setState(() => _formError = '$e');
+      if (mounted) setState(() => _formError = userFacingError(e));
     } finally {
       if (mounted) setState(() => _saving = false);
     }

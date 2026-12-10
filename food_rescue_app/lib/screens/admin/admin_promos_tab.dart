@@ -248,7 +248,7 @@ class _PromoFormSheetState extends ConsumerState<_PromoFormSheet> {
       Navigator.pop(context);
       AppFeedback.success(context, 'Voucher disimpan.');
     } on Exception catch (e) {
-      if (mounted) setState(() => _error = '$e');
+      if (mounted) setState(() => _error = userFacingError(e));
     } finally {
       if (mounted) setState(() => _saving = false);
     }

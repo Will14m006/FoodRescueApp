@@ -285,9 +285,10 @@ Router adminRoutes({
       if (statusParam != null && statusParam.isNotEmpty) {
         status = _statusFromName(statusParam);
         if (status == null) {
-          throw const ApiException(
+          throw ApiException(
             422,
-            'Parameter "status" harus pending, completed, atau cancelled.',
+            'Parameter "status" harus salah satu: '
+            '${OrderStatus.values.map((s) => s.name).join(', ')}.',
             code: 'invalid_status',
           );
         }

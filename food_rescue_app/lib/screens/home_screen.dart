@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/network/api_exception.dart';
 import '../core/theme/app_colors.dart';
 import '../models/user_role.dart';
 import '../providers/auth_provider.dart';
@@ -34,7 +35,7 @@ class HomeScreen extends ConsumerWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text('Gagal memuat sesi: $error'),
+                Text('Gagal memuat sesi: ${userFacingError(error)}'),
                 const SizedBox(height: 12),
                 TextButton(
                   onPressed: () =>
