@@ -73,16 +73,24 @@ class PrimaryButton extends StatelessWidget {
                     strokeWidth: 2.4,
                   ),
                 )
-              : Row(
-                  mainAxisSize: expanded ? MainAxisSize.max : MainAxisSize.min,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    if (icon != null) ...[
-                      Icon(icon, size: 18),
-                      const SizedBox(width: AppSpacing.sm),
+              // FittedBox: tombol sempit (mis. "Tambah ke Keranjang" di
+              // samping harga) mengecil sedikit alih-alih meluber/terpotong.
+              : FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (icon != null) ...[
+                        Icon(icon, size: 18),
+                        const SizedBox(width: AppSpacing.sm),
+                      ],
+                      Text(
+                        text,
+                        maxLines: 1,
+                        style: AppTextStyles.button.copyWith(color: fg),
+                      ),
                     ],
-                    Text(text, style: AppTextStyles.button.copyWith(color: fg)),
-                  ],
+                  ),
                 ),
         ),
       ),
