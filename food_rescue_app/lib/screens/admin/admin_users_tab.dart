@@ -359,8 +359,12 @@ class _UserDetailSheet extends ConsumerWidget {
                     : AppColors.primary,
               ),
               onPressed: () async {
-                Navigator.pop(context);
-                await _toggleActive(context, ref);
+                // Aksi dijalankan SEBELUM sheet ditutup: `ref` milik
+                // ConsumerWidget sudah tidak boleh dipakai setelah widget
+                // dibuang, sehingga toggle diam-diam gagal kalau context
+                // di-pop lebih dulu.
+                final saved = await _toggleActive(context, ref);
+                if (saved && context.mounted) Navigator.pop(context);
               },
             ),
           ),
@@ -369,7 +373,7 @@ class _UserDetailSheet extends ConsumerWidget {
     );
   }
 
-  Future<void> _toggleActive(BuildContext context, WidgetRef ref) async {
+  Future<bool> _toggleActive(BuildContext context, WidgetRef ref) async {
     final makeActive = !user.isActive;
 
     if (!makeActive) {
@@ -397,7 +401,7 @@ class _UserDetailSheet extends ConsumerWidget {
           ],
         ),
       );
-      if (confirmed != true) return;
+      if (confirmed != true) return false;
     }
 
     try {
@@ -408,8 +412,12 @@ class _UserDetailSheet extends ConsumerWidget {
           makeActive ? 'Akun diaktifkan kembali.' : 'Akun ditangguhkan.',
         );
       }
-    } on Exception catch (e) {
+      return true;
+    } catch (e) {
+      // `StateError` (ref dipakai setelah widget dibuang) bukan Exception,
+      // jadi pakai `catch` luas; pesan tetap disaring userFacingError.
       if (context.mounted) AppFeedback.error(context, userFacingError(e));
+      return false;
     }
   }
 }

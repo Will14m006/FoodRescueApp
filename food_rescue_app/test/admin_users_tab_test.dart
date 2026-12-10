@@ -24,6 +24,7 @@ const _admin = AuthUser(
 
 class _FakeAdminRepo implements AdminRepository {
   final created = <String>[];
+  final toggled = <(int, bool)>[];
 
   @override
   Future<AdminStats> stats({required String token, int? merchantId}) async =>
@@ -95,13 +96,16 @@ class _FakeAdminRepo implements AdminRepository {
     required String token,
     required int userId,
     required bool isActive,
-  }) async => const AdminUser(
-    id: 1,
-    name: 'Budi',
-    email: 'budi@test.com',
-    role: UserRole.buyer,
-    isActive: false,
-  );
+  }) async {
+    toggled.add((userId, isActive));
+    return AdminUser(
+      id: userId,
+      name: 'Budi',
+      email: 'budi@test.com',
+      role: UserRole.buyer,
+      isActive: isActive,
+    );
+  }
 
   @override
   Future<List<SurplusFood>> foods({required String token}) async => const [];
@@ -207,5 +211,26 @@ void main() {
 
     expect(find.text('Format email tidak valid.'), findsOneWidget);
     expect(repo.created, isEmpty);
+  });
+
+  testWidgets('tangguhkan akun memanggil repositori lalu menutup sheet', (
+    tester,
+  ) async {
+    final repo = _FakeAdminRepo();
+    await _pumpTab(tester, repo);
+
+    await tester.tap(find.text('Budi'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Tangguhkan akun'));
+    await tester.pumpAndSettle();
+
+    // Dialog konfirmasi.
+    await tester.tap(find.text('Tangguhkan'));
+    await tester.pumpAndSettle();
+
+    expect(repo.toggled, [(1, false)]);
+    // Regresi: sheet sempat di-pop SEBELUM request, jadi aksi diam-diam gagal.
+    expect(find.text('Tangguhkan akun'), findsNothing);
   });
 }
