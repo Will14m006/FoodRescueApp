@@ -201,7 +201,10 @@ class _BuyerActions extends ConsumerWidget {
   }
 
   Future<void> _confirmReceived(BuildContext context, WidgetRef ref) async {
-    final controller = TextEditingController();
+    // Nilai ditangkap lewat onChanged, bukan TextEditingController: controller
+    // yang di-dispose tepat setelah dialog ditutup masih dipakai animasi
+    // keluar dialog ("used after being disposed") dan merusak tree.
+    var typed = '';
     final code = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -219,9 +222,9 @@ class _BuyerActions extends ConsumerWidget {
             ),
             const SizedBox(height: AppSpacing.md),
             TextField(
-              controller: controller,
               autofocus: true,
               textCapitalization: TextCapitalization.characters,
+              onChanged: (value) => typed = value,
               decoration: const InputDecoration(hintText: 'RESCUE-XXXXXXXX'),
             ),
           ],
@@ -232,13 +235,12 @@ class _BuyerActions extends ConsumerWidget {
             child: const Text('Batal'),
           ),
           ElevatedButton(
-            onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
+            onPressed: () => Navigator.pop(dialogContext, typed.trim()),
             child: const Text('Konfirmasi'),
           ),
         ],
       ),
     );
-    controller.dispose();
     if (code == null || code.isEmpty || !context.mounted) return;
 
     try {
