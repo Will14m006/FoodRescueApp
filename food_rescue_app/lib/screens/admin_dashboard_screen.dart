@@ -263,8 +263,11 @@ class _ScopeBar extends ConsumerWidget {
     final user = ref.read(currentUserProvider);
     if (user == null) return;
 
-    final address = TextEditingController(text: store.address ?? '');
-    final fee = TextEditingController(text: '${store.deliveryFee}');
+    // Nilai dibaca lewat onChanged dan dikembalikan saat "Simpan": controller
+    // yang di-dispose setelah dialog ditutup masih dipakai animasi keluar
+    // ("used after being disposed"), dan `.text` setelah dispose pasti gagal.
+    var addressValue = store.address ?? '';
+    var feeValue = '${store.deliveryFee}';
 
     final saved = await showDialog<bool>(
       context: context,
@@ -276,7 +279,8 @@ class _ScopeBar extends ConsumerWidget {
             AppTextField(
               label: 'Alamat toko',
               hint: 'Jl. Melati 12, Depok',
-              controller: address,
+              initialValue: addressValue,
+              onChanged: (v) => addressValue = v,
               maxLines: 2,
               textCapitalization: TextCapitalization.sentences,
             ),
@@ -284,7 +288,8 @@ class _ScopeBar extends ConsumerWidget {
             AppTextField(
               label: 'Ongkir (Rp, 0 = tanpa antar)',
               hint: '8000',
-              controller: fee,
+              initialValue: feeValue,
+              onChanged: (v) => feeValue = v,
               keyboardType: TextInputType.number,
             ),
           ],
@@ -301,12 +306,10 @@ class _ScopeBar extends ConsumerWidget {
         ],
       ),
     );
-    address.dispose();
-    fee.dispose();
     if (saved != true || !context.mounted) return;
 
-    final rawFee = fee.text.trim();
-    final rawAddress = address.text.trim();
+    final rawFee = feeValue.trim();
+    final rawAddress = addressValue.trim();
     final deliveryFee = int.tryParse(rawFee);
     if (deliveryFee == null || deliveryFee < 0) {
       AppFeedback.error(context, 'Ongkir harus angka 0 atau lebih.');

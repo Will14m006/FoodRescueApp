@@ -145,8 +145,37 @@ class SurplusFood {
     );
   }
 
-  static FoodCategory _categoryFor(String name) {
-    final lower = name.toLowerCase();
+  /// Salinan dengan field yang diubah (dipakai form edit merchant).
+  SurplusFood copyWith({
+    String? name,
+    String? description,
+    int? originalPrice,
+    int? discountPrice,
+    int? quota,
+    String? pickupWindow,
+    bool? isActive,
+    String? imageUrl,
+  }) {
+    return SurplusFood(
+      id: id,
+      merchantId: merchantId,
+      merchantName: merchantName,
+      merchantAddress: merchantAddress,
+      deliveryFee: deliveryFee,
+      name: name ?? this.name,
+      description: description ?? this.description,
+      originalPrice: originalPrice ?? this.originalPrice,
+      discountPrice: discountPrice ?? this.discountPrice,
+      quota: quota == null ? this.quota : (quota < 0 ? 0 : quota),
+      pickupWindow: pickupWindow ?? this.pickupWindow,
+      isActive: isActive ?? this.isActive,
+      category: category,
+      emoji: emoji,
+      imageUrl: imageUrl ?? this.imageUrl,
+    );
+  }
+
+  static FoodCategory _categoryFor(String name) {    final lower = name.toLowerCase();
     if (lower.contains('roti') ||
         lower.contains('bakery') ||
         lower.contains('donat') ||

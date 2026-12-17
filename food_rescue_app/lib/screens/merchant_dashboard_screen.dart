@@ -116,14 +116,20 @@ class _Header extends ConsumerWidget {
                 size: 22,
               ),
               const SizedBox(width: AppSpacing.sm),
-              Text(
-                'Dashboard Merchant',
-                style: AppTextStyles.bodyStrong.copyWith(
-                  color: AppColors.textOnPrimary,
-                  fontSize: 15,
+              // Expanded + ellipsis: layar sempit / font sistem besar tidak
+              // boleh mendorong ikon kanan keluar layar (RenderFlex overflow).
+              Expanded(
+                child: Text(
+                  'Dashboard Merchant',
+                  style: AppTextStyles.bodyStrong.copyWith(
+                    color: AppColors.textOnPrimary,
+                    fontSize: 15,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
-              const Spacer(),
+              const SizedBox(width: AppSpacing.sm),
               CircleIconButton(
                 icon: Icons.receipt_long_rounded,
                 tooltip: 'Pesanan Masuk',
@@ -799,136 +805,51 @@ class _FoodRow extends ConsumerWidget {
   }
 
   Future<void> _editDetail(BuildContext context, WidgetRef ref) async {
-    final name = TextEditingController(text: food.name);
-    final description = TextEditingController(text: food.description);
-    final original = TextEditingController(text: '${food.originalPrice}');
-    final discount = TextEditingController(text: '${food.discountPrice}');
-    final window = TextEditingController(text: food.pickupWindow);
-
-    final save = await showModalBottomSheet<bool>(
+    // Controller hidup di dalam _EditFoodSheet (State) dan di-dispose setelah
+    // sheet selesai animasi tutup. Controller milik pemanggil yang di-dispose
+    // terlalu cepat memicu "used after being disposed" → `_dependents.isEmpty`.
+    final edit = await showModalBottomSheet<_FoodEdit>(
       context: context,
       isScrollControlled: true,
-      builder: (sheetContext) => Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
-        ),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpacing.xl),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Edit makanan', style: AppTextStyles.headline),
-              const SizedBox(height: AppSpacing.lg),
-              TextField(
-                controller: name,
-                textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(labelText: 'Nama makanan'),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              TextField(
-                controller: description,
-                maxLines: 2,
-                decoration: const InputDecoration(labelText: 'Deskripsi'),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: original,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'Harga asli',
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: TextField(
-                      controller: discount,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'Harga diskon',
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.md),
-              TextField(
-                controller: window,
-                decoration: const InputDecoration(labelText: 'Jam ambil'),
-              ),
-              const SizedBox(height: AppSpacing.xl),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: () => Navigator.pop(sheetContext, true),
-                  child: const Text('Simpan Perubahan'),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+      builder: (sheetContext) => _EditFoodSheet(food: food),
     );
 
-    if (save != true) {
-      for (final c in [name, description, original, discount, window]) {
-        c.dispose();
-      }
-      return;
-    }
-
-    final originalPrice = int.tryParse(original.text.trim());
-    final discountPrice = int.tryParse(discount.text.trim());
-    final newName = name.text.trim();
+    if (edit == null || !context.mounted) return;
 
     try {
-      if (newName.length < 2) {
-        throw StateError('Nama makanan minimal 2 karakter.');
-      }
-      if (originalPrice == null ||
-          discountPrice == null ||
-          discountPrice > originalPrice) {
-        throw StateError('Harga tidak valid (diskon ≤ harga asli).');
-      }
-      if (window.text.trim().isEmpty) {
-        throw StateError('Jam ambil tidak boleh kosong.');
-      }
-
       await ref
           .read(merchantFoodsProvider.notifier)
           .updateFood(
             foodId: food.id,
-            name: newName,
-            description: description.text.trim(),
-            originalPrice: originalPrice,
-            discountPrice: discountPrice,
-            pickupWindow: window.text.trim(),
+            name: edit.name,
+            description: edit.description,
+            originalPrice: edit.originalPrice,
+            discountPrice: edit.discountPrice,
+            pickupWindow: edit.pickupWindow,
           );
       if (context.mounted) AppFeedback.success(context, 'Makanan diperbarui.');
     } on Exception catch (e) {
       if (context.mounted) AppFeedback.error(context, userFacingError(e));
-    } finally {
-      for (final c in [name, description, original, discount, window]) {
-        c.dispose();
-      }
     }
   }
 
   Future<void> _editQuota(BuildContext context, WidgetRef ref) async {
-    final controller = TextEditingController(text: '${food.quota}');
+    // Nilai baca ditangkap lewat onChanged. Controller yang di-dispose tepat
+    // setelah dialog ditutup masih dipakai animasi keluar → "used after being
+    // disposed" lalu assert `_dependents.isEmpty` (layar merah).
+    var typed = '${food.quota}';
     final value = await showDialog<int>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text('Stok ${food.name}'),
         content: TextField(
-          controller: controller,
           autofocus: true,
           keyboardType: TextInputType.number,
-          decoration: const InputDecoration(labelText: 'Sisa porsi'),
+          onChanged: (v) => typed = v,
+          decoration: InputDecoration(
+            labelText: 'Sisa porsi',
+            hintText: '${food.quota}',
+          ),
         ),
         actions: [
           TextButton(
@@ -938,14 +859,13 @@ class _FoodRow extends ConsumerWidget {
           ElevatedButton(
             onPressed: () => Navigator.pop(
               dialogContext,
-              int.tryParse(controller.text.trim()),
+              int.tryParse(typed.trim()),
             ),
             child: const Text('Simpan'),
           ),
         ],
       ),
     );
-    controller.dispose();
     if (value == null || value < 0 || !context.mounted) return;
 
     try {
@@ -956,6 +876,171 @@ class _FoodRow extends ConsumerWidget {
     } on Exception catch (e) {
       if (context.mounted) AppFeedback.error(context, userFacingError(e));
     }
+  }
+}
+
+/// Hasil formulir edit makanan.
+class _FoodEdit {
+  const _FoodEdit({
+    required this.name,
+    required this.description,
+    required this.originalPrice,
+    required this.discountPrice,
+    required this.pickupWindow,
+  });
+
+  final String name;
+  final String description;
+  final int originalPrice;
+  final int discountPrice;
+  final String pickupWindow;
+}
+
+/// Formulir edit makanan. Controller milik widget ini, jadi aman di-dispose
+/// saat sheet (termasuk animasi tutupnya) sudah benar-benar selesai.
+class _EditFoodSheet extends StatefulWidget {
+  const _EditFoodSheet({required this.food});
+
+  final SurplusFood food;
+
+  @override
+  State<_EditFoodSheet> createState() => _EditFoodSheetState();
+}
+
+class _EditFoodSheetState extends State<_EditFoodSheet> {
+  late final _name = TextEditingController(text: widget.food.name);
+  late final _description = TextEditingController(
+    text: widget.food.description,
+  );
+  late final _original = TextEditingController(
+    text: '${widget.food.originalPrice}',
+  );
+  late final _discount = TextEditingController(
+    text: '${widget.food.discountPrice}',
+  );
+  late final _window = TextEditingController(text: widget.food.pickupWindow);
+
+  String? _error;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _description.dispose();
+    _original.dispose();
+    _discount.dispose();
+    _window.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final name = _name.text.trim();
+    final original = int.tryParse(_original.text.trim());
+    final discount = int.tryParse(_discount.text.trim());
+    final window = _window.text.trim();
+
+    final String? error;
+    if (name.length < 2) {
+      error = 'Nama makanan minimal 2 karakter.';
+    } else if (original == null || original <= 0) {
+      error = 'Harga asli harus angka lebih dari 0.';
+    } else if (discount == null || discount <= 0) {
+      error = 'Harga diskon harus angka lebih dari 0.';
+    } else if (discount > original) {
+      error = 'Harga diskon tidak boleh lebih besar dari harga asli.';
+    } else if (window.isEmpty) {
+      error = 'Jam ambil tidak boleh kosong.';
+    } else {
+      error = null;
+    }
+
+    if (error != null) {
+      setState(() => _error = error);
+      return;
+    }
+
+    Navigator.pop(
+      context,
+      _FoodEdit(
+        name: name,
+        description: _description.text.trim(),
+        originalPrice: original!,
+        discountPrice: discount!,
+        pickupWindow: window,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(AppSpacing.xl),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Edit makanan', style: AppTextStyles.headline),
+            const SizedBox(height: AppSpacing.lg),
+            TextField(
+              controller: _name,
+              textCapitalization: TextCapitalization.words,
+              decoration: const InputDecoration(labelText: 'Nama makanan'),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            TextField(
+              controller: _description,
+              maxLines: 2,
+              decoration: const InputDecoration(labelText: 'Deskripsi'),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _original,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: 'Harga asli'),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: TextField(
+                    controller: _discount,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Harga diskon',
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
+            TextField(
+              controller: _window,
+              decoration: const InputDecoration(labelText: 'Jam ambil'),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                _error!,
+                style: AppTextStyles.caption.copyWith(color: AppColors.error),
+              ),
+            ],
+            const SizedBox(height: AppSpacing.xl),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: _save,
+                child: const Text('Simpan Perubahan'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -1146,228 +1231,40 @@ class _SetupStoreFormState extends ConsumerState<_SetupStoreForm> {
 }
 
 Future<void> _showAddFoodSheet(BuildContext context, WidgetRef ref) async {
-  final name = TextEditingController();
-  final description = TextEditingController();
-  final original = TextEditingController(text: '25000');
-  final discount = TextEditingController(text: '10000');
-  final quota = TextEditingController(text: '5');
-  final window = TextEditingController(text: '19:00 - 21:00');
-
-  // Foto dipilih dulu, diunggah SETELAH makanan berhasil dibuat — server
-  // membutuhkan id makanan, dan makanan yang gagal dibuat tidak boleh
-  // meninggalkan file yatim.
-  PickedPhoto? picked;
-
-  // Pesan error yang tampil DI DALAM sheet, di samping tombol Simpan.
-  String? formError;
-
-  final save = await showModalBottomSheet<bool>(
+  // Controller hidup di dalam _AddFoodSheet (State) dan di-dispose setelah
+  // sheet selesai animasi tutup. Controller milik pemanggil yang di-dispose
+  // terlalu cepat memicu "used after being disposed" → `_dependents.isEmpty`.
+  final result = await showModalBottomSheet<_FoodCreate>(
     context: context,
     isScrollControlled: true,
-    builder: (sheetContext) => StatefulBuilder(
-      builder: (sheetContext, setSheetState) => Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
-        ),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpacing.xl),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text('Tambah makanan', style: AppTextStyles.headline),
-              const SizedBox(height: AppSpacing.lg),
-              // Pratinjau foto
-              InkWell(
-                onTap: () async {
-                  final result = await showPhotoSourceSheet(sheetContext);
-                  if (result != null) setSheetState(() => picked = result);
-                },
-                borderRadius: BorderRadius.circular(AppRadius.lg),
-                child: Container(
-                  height: 130,
-                  width: double.infinity,
-                  decoration: BoxDecoration(
-                    color: AppColors.primaryLight,
-                    borderRadius: BorderRadius.circular(AppRadius.lg),
-                    border: Border.all(color: AppColors.outline),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: picked == null
-                      ? const Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              Icons.add_a_photo_outlined,
-                              color: AppColors.primary,
-                              size: 26,
-                            ),
-                            SizedBox(height: 6),
-                            Text(
-                              'Tambah foto menu (opsional)',
-                              style: TextStyle(fontSize: 12),
-                            ),
-                          ],
-                        )
-                      : Image.memory(
-                          Uint8List.fromList(picked!.bytes),
-                          fit: BoxFit.cover,
-                          width: double.infinity,
-                        ),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              TextField(
-                controller: name,
-                textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(labelText: 'Nama makanan'),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              TextField(
-                controller: description,
-                decoration: const InputDecoration(labelText: 'Deskripsi'),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: original,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'Harga asli',
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: TextField(
-                      controller: discount,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'Harga diskon',
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.md),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: quota,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(labelText: 'Kuota'),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    flex: 2,
-                    child: TextField(
-                      controller: window,
-                      decoration: const InputDecoration(labelText: 'Jam ambil'),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.xl),
-              if (formError != null) ...[
-                Text(
-                  formError!,
-                  style: AppTextStyles.caption.copyWith(color: AppColors.error),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-              ],
-              ElevatedButton(
-                onPressed: () {
-                  // Validasi di sini, bukan setelah sheet ditutup: pesan error
-                  // harus terlihat di samping field yang salah.
-                  final o = int.tryParse(original.text.trim());
-                  final d = int.tryParse(discount.text.trim());
-                  final q = int.tryParse(quota.text.trim());
-                  final String? error;
-                  if (name.text.trim().length < 2) {
-                    error = 'Nama makanan minimal 2 karakter.';
-                  } else if (o == null || o <= 0) {
-                    error = 'Harga asli harus angka lebih dari 0.';
-                  } else if (d == null || d <= 0) {
-                    error = 'Harga diskon harus angka lebih dari 0.';
-                  } else if (d > o) {
-                    error =
-                        'Harga diskon tidak boleh lebih besar dari harga asli '
-                        '(Rp ${Formatters.rupiah(o)}).';
-                  } else if (q == null || q < 1) {
-                    error = 'Kuota minimal 1 porsi.';
-                  } else {
-                    error = null;
-                  }
-
-                  if (error != null) {
-                    setSheetState(() => formError = error);
-                    return;
-                  }
-                  Navigator.pop(sheetContext, true);
-                },
-                child: const Text('Simpan'),
-              ),
-            ],
-          ),
-        ),
-      ),
-    ),
+    builder: (sheetContext) => const _AddFoodSheet(),
   );
 
-  if (save != true) {
-    for (final c in [name, description, original, discount, quota, window]) {
-      c.dispose();
-    }
-    return;
-  }
-
-  final originalPrice = int.tryParse(original.text.trim());
-  final discountPrice = int.tryParse(discount.text.trim());
-  final quotaValue = int.tryParse(quota.text.trim());
+  if (result == null || !context.mounted) return;
 
   try {
-    if (name.text.trim().length < 2) {
-      throw StateError('Nama makanan minimal 2 karakter.');
-    }
-    if (originalPrice == null ||
-        discountPrice == null ||
-        quotaValue == null ||
-        discountPrice > originalPrice) {
-      // ApiException (bukan StateError) supaya tertangkap `on Exception`
-      // di blok catch bawah. P8: error tetap tampil, tidak hilang diam-diam.
-      throw const ApiException(
-        'Harga/kuota tidak valid (diskon harus ≤ harga asli).',
-      );
-    }
-
     final created = await ref
         .read(merchantFoodsProvider.notifier)
         .create(
-          name: name.text.trim(),
-          description: description.text.trim(),
-          originalPrice: originalPrice,
-          discountPrice: discountPrice,
-          quota: quotaValue,
-          pickupWindow: window.text.trim().isEmpty
-              ? '19:00 - 21:00'
-              : window.text.trim(),
+          name: result.name,
+          description: result.description,
+          originalPrice: result.originalPrice,
+          discountPrice: result.discountPrice,
+          quota: result.quota,
+          pickupWindow: result.pickupWindow,
         );
 
     // Foto diunggah setelah makanan punya id. Gagal unggah tidak membatalkan
     // makanan yang sudah dibuat — pesan error saja, makanan tetap ada tanpa
     // foto (bisa ditambahkan lewat menu Kelola).
-    if (picked != null && created != null) {
+    if (result.photo != null && created != null) {
       try {
         await ref
             .read(merchantFoodsProvider.notifier)
             .uploadPhoto(
               foodId: created.id,
-              bytes: picked!.bytes,
-              contentType: picked!.contentType,
+              bytes: result.photo!.bytes,
+              contentType: result.photo!.contentType,
             );
       } on Exception catch (e) {
         if (context.mounted) {
@@ -1383,9 +1280,227 @@ Future<void> _showAddFoodSheet(BuildContext context, WidgetRef ref) async {
     }
   } on Exception catch (e) {
     if (context.mounted) AppFeedback.error(context, userFacingError(e));
-  } finally {
-    for (final c in [name, description, original, discount, quota, window]) {
-      c.dispose();
-    }
   }
 }
+
+/// Isi formulir tambah makanan.
+class _FoodCreate {
+  const _FoodCreate({
+    required this.name,
+    required this.description,
+    required this.originalPrice,
+    required this.discountPrice,
+    required this.quota,
+    required this.pickupWindow,
+    this.photo,
+  });
+
+  final String name;
+  final String description;
+  final int originalPrice;
+  final int discountPrice;
+  final int quota;
+  final String pickupWindow;
+  final PickedPhoto? photo;
+}
+
+/// Formulir tambah makanan. Controller milik widget ini.
+class _AddFoodSheet extends StatefulWidget {
+  const _AddFoodSheet();
+
+  @override
+  State<_AddFoodSheet> createState() => _AddFoodSheetState();
+}
+
+class _AddFoodSheetState extends State<_AddFoodSheet> {
+  final _name = TextEditingController();
+  final _description = TextEditingController();
+  final _original = TextEditingController(text: '25000');
+  final _discount = TextEditingController(text: '10000');
+  final _quota = TextEditingController(text: '5');
+  final _window = TextEditingController(text: '19:00 - 21:00');
+
+  // Foto dipilih dulu, diunggah SETELAH makanan berhasil dibuat — server
+  // membutuhkan id makanan, dan makanan yang gagal dibuat tidak boleh
+  // meninggalkan file yatim.
+  PickedPhoto? _picked;
+
+  String? _formError;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _description.dispose();
+    _original.dispose();
+    _discount.dispose();
+    _quota.dispose();
+    _window.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    // Validasi di sini, bukan setelah sheet ditutup: pesan error harus
+    // terlihat di samping field yang salah.
+    final o = int.tryParse(_original.text.trim());
+    final d = int.tryParse(_discount.text.trim());
+    final q = int.tryParse(_quota.text.trim());
+    final String? error;
+    if (_name.text.trim().length < 2) {
+      error = 'Nama makanan minimal 2 karakter.';
+    } else if (o == null || o <= 0) {
+      error = 'Harga asli harus angka lebih dari 0.';
+    } else if (d == null || d <= 0) {
+      error = 'Harga diskon harus angka lebih dari 0.';
+    } else if (d > o) {
+      error =
+          'Harga diskon tidak boleh lebih besar dari harga asli '
+          '(Rp ${Formatters.rupiah(o)}).';
+    } else if (q == null || q < 1) {
+      error = 'Kuota minimal 1 porsi.';
+    } else {
+      error = null;
+    }
+
+    if (error != null) {
+      setState(() => _formError = error);
+      return;
+    }
+
+    Navigator.pop(
+      context,
+      _FoodCreate(
+        name: _name.text.trim(),
+        description: _description.text.trim(),
+        originalPrice: o!,
+        discountPrice: d!,
+        quota: q!,
+        pickupWindow: _window.text.trim().isEmpty
+            ? '19:00 - 21:00'
+            : _window.text.trim(),
+        photo: _picked,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(AppSpacing.xl),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('Tambah makanan', style: AppTextStyles.headline),
+            const SizedBox(height: AppSpacing.lg),
+            // Pratinjau foto
+            InkWell(
+              onTap: () async {
+                final result = await showPhotoSourceSheet(context);
+                if (result != null) setState(() => _picked = result);
+              },
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+              child: Container(
+                height: 130,
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  color: AppColors.primaryLight,
+                  borderRadius: BorderRadius.circular(AppRadius.lg),
+                  border: Border.all(color: AppColors.outline),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: _picked == null
+                    ? const Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.add_a_photo_outlined,
+                            color: AppColors.primary,
+                            size: 26,
+                          ),
+                          SizedBox(height: 6),
+                          Text(
+                            'Tambah foto menu (opsional)',
+                            style: TextStyle(fontSize: 12),
+                          ),
+                        ],
+                      )
+                    : Image.memory(
+                        Uint8List.fromList(_picked!.bytes),
+                        fit: BoxFit.cover,
+                        width: double.infinity,
+                      ),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            TextField(
+              controller: _name,
+              textCapitalization: TextCapitalization.words,
+              decoration: const InputDecoration(labelText: 'Nama makanan'),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            TextField(
+              controller: _description,
+              decoration: const InputDecoration(labelText: 'Deskripsi'),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _original,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: 'Harga asli'),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: TextField(
+                    controller: _discount,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Harga diskon',
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _quota,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: 'Kuota'),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  flex: 2,
+                  child: TextField(
+                    controller: _window,
+                    decoration: const InputDecoration(labelText: 'Jam ambil'),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.xl),
+            if (_formError != null) ...[
+              Text(
+                _formError!,
+                style: AppTextStyles.caption.copyWith(color: AppColors.error),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+            ],
+            ElevatedButton(onPressed: _save, child: const Text('Simpan')),
+          ],
+        ),
+      ),
+    );
+  }
+}
+

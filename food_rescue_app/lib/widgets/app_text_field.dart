@@ -11,6 +11,10 @@ class AppTextField extends StatelessWidget {
   final String? hint;
   final bool isPassword;
   final TextEditingController? controller;
+
+  /// Nilai awal untuk field tanpa controller (dipakai di dialog yang tidak
+  /// ingin mengelola/men-dispose controller milik pemanggil).
+  final String? initialValue;
   final String? Function(String?)? validator;
   final TextInputType? keyboardType;
   final ValueChanged<String>? onChanged;
@@ -26,6 +30,7 @@ class AppTextField extends StatelessWidget {
     this.hint,
     this.isPassword = false,
     this.controller,
+    this.initialValue,
     this.validator,
     this.keyboardType,
     this.onChanged,
@@ -57,6 +62,7 @@ class AppTextField extends StatelessWidget {
           textField: true,
           child: TextFormField(
             controller: controller,
+            initialValue: controller == null ? initialValue : null,
             obscureText: isPassword,
             keyboardType: keyboardType,
             validator: validator,

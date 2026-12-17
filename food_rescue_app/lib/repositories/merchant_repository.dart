@@ -9,7 +9,7 @@ class MerchantProfile {
   final int deliveryFee;
 
   const MerchantProfile({
-    required this.id,
+    this.id = 0,
     required this.storeName,
     this.address,
     this.deliveryFee = 0,
@@ -150,6 +150,129 @@ abstract class MerchantRepository {
     required String token,
     required int foodId,
   });
+}
+
+/// Merchant palsu untuk widget test: tanpa jaringan, data di memori.
+class FakeMerchantRepository implements MerchantRepository {
+  SurplusFood? _food;
+  MerchantProfile? _profile;
+
+  FakeMerchantRepository();
+
+  /// Seed menu awal (dipakai test yang mengubah/menghapus menu).
+  FakeMerchantRepository.seeded(SurplusFood food) : _food = food;
+
+  @override
+  Future<MerchantProfile?> profile({required String token}) async => _profile;
+
+  @override
+  Future<MerchantProfile> saveProfile({
+    required String token,
+    required String storeName,
+    String? address,
+    int? deliveryFee,
+  }) async =>
+      _profile = MerchantProfile(
+        storeName: storeName,
+        address: address,
+        deliveryFee: deliveryFee ?? 0,
+      );
+
+  @override
+  Future<MerchantStats> stats({
+    required String token,
+    DateTime? from,
+    DateTime? to,
+  }) async =>
+      const MerchantStats(
+        totalFoods: 0,
+        activeFoods: 0,
+        remainingQuota: 0,
+        totalOrders: 0,
+        pendingOrders: 0,
+        completedOrders: 0,
+        cancelledOrders: 0,
+        revenue: 0,
+        portionsSold: 0,
+      );
+
+  @override
+  Future<List<SurplusFood>> myFoods({required String token}) async =>
+      [? _food];
+
+  @override
+  Future<SurplusFood> createFood({
+    required String token,
+    required String name,
+    required String description,
+    required int originalPrice,
+    required int discountPrice,
+    required int quota,
+    required String pickupWindow,
+  }) async =>
+      _food = SurplusFood(
+        id: 1,
+        merchantName: 'Toko Uji',
+        name: name,
+        description: description,
+        originalPrice: originalPrice,
+        discountPrice: discountPrice,
+        quota: quota,
+        pickupWindow: pickupWindow,
+      );
+
+  @override
+  Future<SurplusFood> updateQuota({
+    required String token,
+    required int foodId,
+    required int quota,
+  }) async =>
+      _food = _food!.copyWith(quota: quota);
+
+  @override
+  Future<SurplusFood> updateFood({
+    required String token,
+    required int foodId,
+    String? name,
+    String? description,
+    int? originalPrice,
+    int? discountPrice,
+    int? quota,
+    String? pickupWindow,
+    bool? isActive,
+  }) async =>
+      _food = _food!.copyWith(
+        name: name,
+        description: description,
+        originalPrice: originalPrice,
+        discountPrice: discountPrice,
+        quota: quota,
+        pickupWindow: pickupWindow,
+        isActive: isActive,
+      );
+
+  @override
+  Future<SurplusFood> deactivateFood({
+    required String token,
+    required int foodId,
+  }) async =>
+      _food = _food!.copyWith(isActive: false);
+
+  @override
+  Future<SurplusFood> uploadPhoto({
+    required String token,
+    required int foodId,
+    required List<int> bytes,
+    required String contentType,
+  }) async =>
+      _food = _food!.copyWith(imageUrl: '/uploads/uji.jpg');
+
+  @override
+  Future<SurplusFood> removePhoto({
+    required String token,
+    required int foodId,
+  }) async =>
+      _food!;
 }
 
 class ApiMerchantRepository implements MerchantRepository {
