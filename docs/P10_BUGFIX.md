@@ -162,10 +162,11 @@ release key).
 
 **Rencana yang disarankan** — pakai GitHub Actions, tidak perlu SDK lokal:
 
-1. `.github/workflows/build-apk.yml` sudah ditambahkan: `flutter analyze` +
-   `flutter test` + `flutter build apk --release` di `ubuntu-latest`, lalu APK
-   diunggah sebagai artifact. Jalankan lewat tab **Actions → Build APK → Run
-   workflow**, atau push tag `v*`.
+1. `.github/workflows/release-apk.yml` menggantikan workflow lama: `flutter
+   analyze` + `flutter test` + `dart test` backend + `flutter build apk
+   --release` dengan `API_BASE_URL` dari secret, lalu APK diunggah ke GitHub
+   Releases. Picu lewat tab **Actions → Release APK → Run workflow**, atau push
+   tag `v*`. Detail di `docs/DEPLOY_ONLINE.md`.
 2. `applicationId` sudah diganti jadi `id.ac.pradita.foodrescue`.
 3. `android/app/build.gradle.kts` sekarang membaca `android/key.properties`
    (tidak di-commit) dan memakai `signingConfigs.release` kalau file itu ada;

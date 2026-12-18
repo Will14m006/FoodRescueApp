@@ -1,0 +1,16 @@
+# Jangan pernah membawa secret ke dalam image.
+.env
+.env.*
+!.env.example
+
+# Data runtime tidak ikut image (datang dari volume saat run).
+data/
+.dart_tool/
+build/
+
+# Artefak lokal
+test/
+tool/
+*.iml
+Dockerfile
+.dockerignore

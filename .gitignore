@@ -24,10 +24,11 @@ backend/data/uploads/
 
 # Android release signing (lihat food_rescue_app/android/key.properties)
 key.properties
+**/*.jks
 
 # Artifact build Android (Gradle menaruh sebagian output di sini).
 food_rescue_app/android/build/
 
-# APK hasil build untuk demo — jangan di-commit (besar, mudah dibuat ulang).
+# APK hasil build untuk demo ï¿½ jangan di-commit (besar, mudah dibuat ulang).
 /*.apk
 

@@ -1,23 +1,20 @@
 import 'package:flutter/foundation.dart';
 
-/// Alamat backend.
+/// Alamat backend, ditentukan saat build:
+///   flutter build apk --release --dart-define=API_BASE_URL=https://api.contoh.id
 ///
-/// Diubah saat build, bukan di dalam kode:
-///   flutter run --dart-define=API_BASE_URL=http://192.168.1.10:8080
-///
-/// Default menyesuaikan platform supaya `flutter run` langsung nyambung:
+/// Tanpa `--dart-define`, dipakai default development supaya `flutter run`
+/// langsung nyambung:
 ///   - emulator Android : `10.0.2.2` (alias host dari dalam emulator)
 ///   - lainnya          : `127.0.0.1`
 ///
-/// HTTP polos hanya boleh saat development. Produksi wajib HTTPS di belakang
-/// reverse proxy.
+/// Build release WAJIB menyertakan `API_BASE_URL` berisi HTTPS: manifest
+/// release menolak HTTP polos. CI sudah menolak build tanpa secret itu.
 abstract class ApiConfig {
   static const _override = String.fromEnvironment('API_BASE_URL');
 
-  static String get baseUrl {
-    if (_override.isNotEmpty) return _override;
-    return _defaultBaseUrl;
-  }
+  static String get baseUrl =>
+      _override.isNotEmpty ? _override : _defaultBaseUrl;
 
   static String get _defaultBaseUrl {
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {

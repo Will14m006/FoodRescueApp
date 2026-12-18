@@ -33,11 +33,9 @@ Future<void> main(List<String> args) async {
   final photos = PhotoStore(directory: config.uploadDirectory);
   Directory(config.uploadDirectory).createSync(recursive: true);
 
-  // Bind ke loopback: server lokal tidak boleh terbuka ke jaringan sekitar
-  // secara default. Untuk mengakses dari HP di Wi-Fi yang sama, ubah secara
-  // sadar lewat argumen:
-  //   dart run bin/server.dart --host 0.0.0.0
-  final host = _flag(args, '--host') ?? '127.0.0.1';
+  // Host dari env `HOST` (default `0.0.0.0`), tapi flag `--host` menang supaya
+  // dev lokal bisa tetap tertutup: `dart run bin/server.dart --host 127.0.0.1`.
+  final host = _flag(args, '--host') ?? config.host;
 
   final handler = buildHandler(
     log: logLine,

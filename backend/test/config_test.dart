@@ -78,5 +78,10 @@ void main() {
     test('toString juga tidak membocorkan secret', () {
       expect(_config().toString().contains(_validSecret), isFalse);
     });
+
+    test('host default 0.0.0.0 (bisa dijangkau container/PaaS)', () {
+      expect(_config().host, '0.0.0.0');
+      expect(_config().describe(), contains('host=0.0.0.0'));
+    });
   });
 }

@@ -11,6 +11,7 @@ import 'package:dotenv/dotenv.dart';
 class AppConfig {
   const AppConfig({
     required this.port,
+    this.host = '0.0.0.0',
     required this.jwtSecret,
     required this.jwtTtl,
     required this.databaseFile,
@@ -21,6 +22,10 @@ class AppConfig {
   });
 
   final int port;
+
+  /// Alamat bind. Default `0.0.0.0` supaya container/PaaS bisa dijangkau;
+  /// untuk dev lokal pasang `HOST=127.0.0.1` bila ingin tertutup.
+  final String host;
   final String jwtSecret;
   final Duration jwtTtl;
   final String databaseFile;
@@ -60,7 +65,11 @@ class AppConfig {
       }
     }
 
-    String? read(String key) => env[key]?.trim();
+    // Environment proses (container/PaaS/CI) MENANG atas berkas `.env`.
+    // Tanpa urutan ini, `PORT`/`DATABASE_FILE` dari `.env` lokal akan menimpa
+    // nilai yang disuntik platform — server bisa listen di port yang salah.
+    String? read(String key) =>
+        (Platform.environment[key] ?? env[key])?.trim();
 
     final port = int.tryParse(read('PORT') ?? '') ?? 8080;
     if (port < 1 || port > 65535) {
@@ -76,6 +85,7 @@ class AppConfig {
 
     final config = AppConfig(
       port: port,
+      host: read('HOST') ?? '0.0.0.0',
       jwtSecret: read('JWT_SECRET') ?? '',
       jwtTtl: Duration(minutes: ttlMinutes),
       databaseFile: read('DATABASE_FILE') ?? 'data/food_rescue.db',
@@ -126,7 +136,7 @@ class AppConfig {
   }
 
   /// Versi aman untuk dicetak ke log: tidak pernah memuat secret.
-  String describe() => 'port=$port, db=$databaseFile, '
+  String describe() => 'host=$host, port=$port, db=$databaseFile, '
       'jwtTtl=${jwtTtl.inMinutes}m, jwtSecret=<dijaga>, logSql=$logSql, '
       'bcryptCost=$bcryptCost, cors=${corsOrigins.isEmpty ? 'mati' : corsOrigins.join('|')}';
 
