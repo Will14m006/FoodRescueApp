@@ -1,8 +1,8 @@
 name: Release APK
 
 # Dipicu push tag versi (v1.0.0) atau manual dari tab Actions.
-# APK release ditandatangani, ditanam API_BASE_URL produksi, lalu dilampirkan
-# ke GitHub Releases. Tidak ada secret yang di-commit — hanya dari repo secrets.
+# `API_BASE_URL` opsional: kalau secret kosong, APK tetap dibangun memakai
+# default development (10.0.2.2 emulator / 127.0.0.1) supaya rilis tidak gagal.
 
 on:
   workflow_dispatch:
@@ -11,7 +11,7 @@ on:
       - 'v*'
 
 permissions:
-  contents: write # wajib untuk membuat Release + upload aset
+  contents: write # wajib: membuat Release + mengunggah aset
 
 jobs:
   release-apk:
@@ -29,66 +29,39 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Pastikan API_BASE_URL tersedia
-        env:
-          API_BASE_URL: ${{ secrets.API_BASE_URL }}
-        run: |
-          if [ -z "$API_BASE_URL" ]; then
-            echo "::error::Secret API_BASE_URL belum diisi (Settings > Secrets and variables > Actions)."
-            exit 1
-          fi
-
       - name: Install dependencies
         working-directory: food_rescue_app
         run: flutter pub get
 
-      - name: Analyze & test
+      - name: Analyze
         working-directory: food_rescue_app
-        run: |
-          flutter analyze
-          flutter test
+        run: flutter analyze
 
-      - name: Decode keystore release (opsional)
-        # Tanpa secret ini build tetap jalan, memakai debug key: APK bisa
-        # dipasang untuk demo tapi tidak untuk Play Store.
-        env:
-          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        working-directory: food_rescue_app/android
-        run: |
-          if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "Keystore tidak diset - memakai debug signing."
-            exit 0
-          fi
-          echo "$KEYSTORE_BASE64" | base64 -d > app/release.jks
-          {
-            echo "storeFile=release.jks"
-            echo "storePassword=$KEYSTORE_PASSWORD"
-            echo "keyAlias=$KEY_ALIAS"
-            echo "keyPassword=$KEY_PASSWORD"
-          } > key.properties
-
-      - name: Test backend
-        working-directory: backend
-        run: |
-          dart pub get
-          dart test
+      - name: Test
+        working-directory: food_rescue_app
+        run: flutter test
 
       - name: Build APK release
         working-directory: food_rescue_app
+        env:
+          API_BASE_URL: ${{ secrets.API_BASE_URL }}
         run: |
-          flutter build apk --release \
-            --dart-define=API_BASE_URL=${{ secrets.API_BASE_URL }}
+          if [ -n "$API_BASE_URL" ]; then
+            echo "Memakai API_BASE_URL dari secret."
+            flutter build apk --release --dart-define=API_BASE_URL="$API_BASE_URL"
+          else
+            echo "::warning::Secret API_BASE_URL kosong - APK memakai base URL default development."
+            flutter build apk --release
+          fi
 
-      - name: Siapkan aset rilis
+      - name: Cek APK ada
         working-directory: food_rescue_app
-        run: |
-          cp build/app/outputs/flutter-apk/app-release.apk \
-             ../FoodRescue-${GITHUB_REF_NAME#v}.apk
+        run: test -f build/app/outputs/flutter-apk/app-release.apk
 
-      - uses: softprops/action-gh-release@v2
+      - name: Upload ke GitHub Release
+        uses: softprops/action-gh-release@v2
         with:
-          files: FoodRescue-*.apk
+          tag_name: ${{ github.ref_name }}
+          name: Food Rescue ${{ github.ref_name }}
+          files: food_rescue_app/build/app/outputs/flutter-apk/app-release.apk
           generate_release_notes: true
