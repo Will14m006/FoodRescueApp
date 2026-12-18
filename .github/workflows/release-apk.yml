@@ -26,8 +26,17 @@ jobs:
 
       - uses: subosito/flutter-action@v2
         with:
+          # Dipin ke versi yang sama dengan pengembangan lokal. `stable` yang
+          # bergerak membuat analyzer baru bisa memunculkan lint baru dan
+          # menggagalkan `flutter analyze` tanpa ada perubahan kode.
+          flutter-version: '3.47.5'
           channel: stable
           cache: true
+
+      - name: Versi toolchain
+        run: |
+          flutter --version
+          dart --version
 
       - name: Install dependencies
         working-directory: food_rescue_app
